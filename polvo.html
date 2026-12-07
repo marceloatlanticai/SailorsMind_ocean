@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Playable Octopus</title>
+<style>html,body{margin:0;height:100%;background:#04060a}</style>
+</head>
+<body>
+<script src="motor.js"></script>
+<script src="cefalopode.js"></script>
+<script>
+(() => {
+"use strict";
+const { TAU, PI, clamp, smooth, rnd, P, N, put, xf, xfn, nota } = MAR;
+const stats = Object.assign(MAR.stats, { ventosas: 0, tinta: 0, puxoes: 0, filhotes: 0, cores: 0 });
+
+/* ═════════════ o polvo ═════════════
+   Manto que respira e nada em pulsos, olhos que seguem a mão,
+   oito braços-marimba (da base grave à ponta aguda). Ele troca de
+   cor em ondas, e acende até o branco quando você estica um braço. */
+const O = { x: .67, y: .4, sc: 120, yaw: 0, roll: 0, cam: .22, dX: 0, dY: 0, fuga: null, ondas: [], piscar: 0, nado: 0, ultNado: 0 };
+const POLVO = CEF.cria({
+  pose: O, n: 8, ns: 72, nm: 14, wayBraco: .32,
+  braco: k => {
+    const a = (188 + k * (164 / 7)) * PI / 180 + (rnd() - .5) * .08;   // leque: da esquerda à direita, para baixo
+    return {
+      a, base: [.30 * Math.cos(a), -.10 + .08 * Math.sin(a), (k % 2 ? -.16 : .16) * (1 - Math.abs(Math.cos(a)) * .5)],
+      len: 2.25 * (.9 + rnd() * .16), raio: .165, gravidade: .55, notaBase: 50,
+      curl: (.8 + .5 * Math.abs(Math.sin(k * 2.1))) * (k === 3 || k === 4 ? (k === 3 ? -1 : 1) * Math.sign(Math.cos(a) || 1) : 1),
+    };
+  },
+  aoNota(){ stats.ventosas++; },
+});
+const _troca = POLVO.trocaCor;
+POLVO.trocaCor = a => { _troca(a); stats.cores++; };
+
+function layout(W, H){
+  O.sc = Math.max(36, Math.min(H * .2, W * .13));
+  O.x = W < 700 ? .64 : .67;
+  O.y = (H * .08 + 1.25 * O.sc) / H;
+}
+MAR.aoRedimensionar(layout);
+
+/* manto: um saco que se inclina para trás, respira e se contrai ao nadar */
+function mantoR(u, resp){
+  if (u < 0) return (.46 + u * .8) * resp;
+  return (.46 + .17 * Math.sin(PI * u * .95)) * Math.sqrt(Math.max(0, 1 - u ** 5)) * resp;
+}
+const MU = 36, MT = 100;
+const mU = new Float32Array(MU * MT), mT = new Float32Array(MU * MT), mH = new Float32Array(MU * MT);
+for (let i = 0, k = 0; i < MU; i++) for (let j = 0; j < MT; j++, k++){
+  mU[k] = -.12 + 1.12 * (i + .5) / MU; mT[k] = (j + (i % 2) * .5) / MT * TAU; mH[k] = rnd();
+}
+const tmpP = [0, 0, 0];
+let ESTICA_M = 1;                               // o manto se alonga quando nada
+function mantoPos(u, th, resp){
+  const r = mantoR(u, resp);
+  tmpP[0] = r * Math.cos(th);
+  tmpP[1] = 1.3 * u * ESTICA_M;
+  tmpP[2] = -.5 * Math.pow(Math.max(0, u), 1.6) + r * .92 * Math.sin(th);
+  return r;
+}
+function respiracao(t){ return (1 + .05 * Math.sin(t * 1.2) + POLVO.carinho * .05) * (1 - .17 * O.nado); }
+function desenhaManto(t, now){
+  const resp = respiracao(t);
+  MAR.pose(O);
+  const n = mU.length, temOnda = O.ondas.length > 0;
+  for (let k = 0; k < n; k++){
+    const u = mU[k], th = mT[k];
+    mantoPos(u, th, resp);
+    xf(tmpP[0], tmpP[1], tmpP[2]);
+    const sx = P[0], sy = P[1], sz = P[2];
+    const dr = (mantoR(u + .01, resp) - mantoR(u - .01, resp)) / .02;
+    let nx = Math.cos(th), ny = -dr / 1.3 + .25 * Math.max(0, u), nz = Math.sin(th);
+    const il = 1 / Math.hypot(nx, ny, nz); xfn(nx * il, ny * il, nz * il);
+    let shade = MAR.luz();
+    const luz = temOnda ? MAR.luzOnda(O.ondas, sx, sy, now) : 0;
+    shade = clamp(shade + luz * .45);
+    const jit = (mH[k] - .5) * (4 + POLVO.carinho * 6);          // papilas: a pele se arrepia
+    POLVO.corEm((1 - Math.max(0, u)) * .3, u, th, t, luz * .5);
+    const g = CEF.ganho, lit = (.45 + .95 * shade) * g;
+    put(sx, sy, sz, MAR.rampa(Math.min(1, shade + (g - 1) * .4), jit), Math.min(255, CEF.r * lit), Math.min(255, CEF.g * lit), Math.min(255, CEF.b * lit));
+  }
+  desenhaOlhos(t, now, resp);
+}
+const OLHO = [];
+for (let i = 0; i < 70; i++){ const y = 1 - (i + .5) / 70 * 2, rr = Math.sqrt(1 - y * y), th = i * 2.39996; OLHO.push([Math.cos(th) * rr, y, Math.sin(th) * rr]); }
+function desenhaOlhos(t, now, resp){
+  const alvo = MAR.maosAtivas(now)[0];
+  const fechado = O.piscar > 0;
+  const brancoOlho = POLVO.branco;
+  for (const lado of [-1, 1]){
+    const th = PI / 2 + lado * .78;
+    mantoPos(.14, th, resp);
+    const ex = tmpP[0] + Math.cos(th) * .06, ey = tmpP[1] + .02, ez = tmpP[2] + Math.sin(th) * .06;
+    const R = .13;
+    for (const [a, b, c] of OLHO){
+      xf(ex + a * R, ey + b * R * .9, ez + c * R);
+      xfn(a, b, c);
+      const sh = MAR.luz(), lit = .38 + .9 * sh;
+      const cr = 235 + (255 - 235) * brancoOlho, cg = 185 + (255 - 185) * brancoOlho, cb = 78 + (255 - 78) * brancoOlho;
+      put(P[0], P[1], P[2] + .02, MAR.rampa(.35 + sh * .6), cr * lit, cg * lit, cb * lit);
+    }
+    xf(ex + Math.cos(th) * R * .7, ey, ez + Math.sin(th) * R * .7 + .03);
+    let px = P[0], py = P[1];
+    if (alvo){ const dx = alvo.px - px, dy = alvo.py - py, d = Math.hypot(dx, dy) || 1; px += dx / d * Math.min(4, d * .02); py += dy / d * Math.min(3, d * .02); }
+    const cw = MAR.cw;
+    if (fechado) MAR.texto(px - cw * 1.5, py, 9, "---", 150, 90, 50);
+    else { MAR.texto(px - cw, py, 9, "=", 20, 12, 8); MAR.texto(px, py, 9, "=", 20, 12, 8); put(px - cw * .5 + 1, py - MAR.lh * .4, 9.1, 39, 255, 245, 210); }
+  }
+}
+
+/* ═════════════ tinta ═════════════ */
+function tinta(m, now){
+  if (O.fuga && now - O.fuga.t0 < 3600) return;
+  MAR.initAudio();
+  stats.tinta++;
+  MAR.pose(O); mantoPos(0, PI / 2 + .8, 1); xf(tmpP[0], tmpP[1] - .05, tmpP[2]);
+  CEF.tinta(P[0], P[1]);
+  O.fuga = { t0: now, lado: m && m.px < O.x * MAR.W ? 1 : -1 };
+  POLVO.palidez = 1;
+  MAR.sopro(O.x, 1.3, 160, 900, .1, .9);
+  MAR.grave(38, .8, O.x);
+  setTimeout(() => MAR.sino(69, .22, O.x), 500);
+  setTimeout(() => MAR.sino(64, .18, O.x), 820);
+}
+
+/* ═════════════ polvinhos: os pequenos da esquerda ═════════════
+   Graves, como as águas-vivas pequenas. Passe a mão e eles encostam;
+   belisque para segurar (piscam todas as cores); solte e saem em jato. */
+const FILHO_NOTAS = [38, 43, 45, 50, 52];
+const polvinhos = MAR.criaPequenos({
+  n: 5, notas: FILHO_NOTAS, nado: 3.0, forcaNado: 28, forcaJato: 170, afunda: 7,
+  tamanho: (W, H) => Math.max(14, Math.min(H * .06, W * .048)),
+  centroDy: -.3,
+  novo: i => ({ pal: [0, 1, 2, 4, 5][i], c: 0, roll: 0, troca: 0 }),
+  direcaoJato: () => -PI / 2 + (rnd() - .5) * 1.1,
+  aoEncostar(p){ MAR.marimba(p.base + 12, .4, p.x); },
+  aoPegar(p, m){
+    MAR.grave(p.base, .95, p.x); MAR.marimba(p.base + 24, .28, p.x);
+    stats.filhotes++;
+    MAR.soltaBolhas(m.px, m.py, 12, CEF.PALETAS[p.pal].claro, .7);
+  },
+  aoSoltar(p){
+    MAR.sopro(p.x, .7, 300, 1800, .07); MAR.marimba(p.base + 19, .3, p.x);
+    MAR.soltaBolhas(p.x * MAR.W, p.y * MAR.H + p.sc * .5, 20, CEF.PALETAS[p.pal].claro, 1, { ang: PI / 2, abre: 1.2 });
+  },
+  passo(p, t, dt){
+    const pulso = .5 + .5 * Math.sin(t * TAU / p.periodo * 1.5 + p.ph);
+    p.c = clamp(pulso * .3 + p.kick * .8 + (p.hold ? .75 : 0), 0, 1.1);
+    // segurado, ele pisca todas as cores
+    if (p.hold){ p.troca += dt; if (p.troca > .13){ p.troca = 0; p.pal = (p.pal + 1) % CEF.PALETAS.length; } }
+    const vel = Math.hypot(p.vx * MAR.W, p.vy * MAR.H);
+    const R = Math.atan2(-Math.cos(p.ang), -Math.sin(p.ang)) + PI;
+    const alvo = p.hold ? .3 * Math.sin(t * 9) : clamp(Math.atan2(Math.sin(R), Math.cos(R)), -1, 1) * clamp((vel - 6) / 30) * .6;
+    p.roll += (alvo - p.roll) * Math.min(1, dt * 3);
+  },
+  desenha: desenhaPolvinho,
+});
+function desenhaPolvinho(p, t, now, dedos){
+  MAR.pose({ x: p.x, y: p.y, sc: p.sc, yaw: .4 * Math.sin(t * .4 + p.ph), roll: p.roll, cam: .22 });
+  const pal = CEF.PALETAS[p.pal], c = p.c, fl = clamp(p.glowT);
+  const ganho = 1 + pal.luz * .5 + fl * .3;
+  const aperta = 1 - .22 * c;
+  // manto
+  for (let i = 0; i < 14; i++){
+    const u = (i + .5) / 14;
+    const r = (.42 + .12 * Math.sin(PI * u)) * Math.sqrt(Math.max(0, 1 - u ** 4)) * aperta;
+    for (let j = 0; j < 30; j++){
+      const th = (j + (i % 2) * .5) / 30 * TAU;
+      xf(r * Math.cos(th), u * 1.05 * (1 + c * .15), -.3 * u * u + r * .9 * Math.sin(th));
+      const sx = P[0], sy = P[1], sz = P[2];
+      xfn(Math.cos(th), .3 + u * .4, Math.sin(th));
+      const il = 1 / Math.hypot(N[0], N[1], N[2]); N[0] *= il; N[1] *= il; N[2] *= il;
+      const sh = MAR.luz();
+      const mancha = Math.sin(th * 9 + u * 17 + (p.hold ? t * 10 : 0)) > .55;
+      const col = mancha ? pal.claro : pal.pele;
+      const lit = (.45 + .9 * sh) * ganho;
+      put(sx, sy, sz, MAR.rampa(sh, ((i + j) % 5) * .5 - 1), Math.min(255, col[0] * lit), Math.min(255, col[1] * lit), Math.min(255, col[2] * lit));
+    }
+  }
+  for (const lado of [-1, 1]){
+    xf(lado * .26, .12, .36);
+    if (P[2] > -.2){ put(P[0], P[1], P[2] + .05, 61, 30, 20, 20); put(P[0] - 1, P[1] - MAR.lh * .3, P[2] + .06, 39, 255, 250, 230); }
+  }
+  // oito bracinhos que se enrolam
+  const sl = MAR.slopeChar, afasta = p.sc * 1.2;
+  for (let k = 0; k < 8; k++){
+    const a = (200 + k * (140 / 7)) * PI / 180;
+    const lado = Math.cos(a) >= 0 ? 1 : -1;
+    let x = .3 * Math.cos(a), y = -.05, th = a + (PI * 1.5 - a) * c * .5, px = 0, py = 0;
+    const NSA = 16, ds = .9 / NSA;
+    for (let i = 0; i < NSA; i++){
+      const s = i / (NSA - 1);
+      xf(x, y, Math.sin(k * 1.7) * .1 * s);
+      let sx = P[0], sy = P[1];
+      for (const d of dedos){
+        const dx = sx - d.x, dy = sy - d.y, dd = Math.hypot(dx, dy);
+        if (dd < afasta && dd > .1){ const f = (1 - dd / afasta) ** 2 * afasta * .5 * s; sx += dx / dd * f; sy += dy / dd * f; }
+      }
+      if (i > 0){
+        const lit = (.6 + .4 * (1 - s)) * ganho;
+        const col = i % 4 === 2 ? pal.vent : pal.pele;
+        put(sx, sy, P[2], i % 4 === 2 ? 111 : sl(sx - px, sy - py, 95), Math.min(255, col[0] * lit), Math.min(255, col[1] * lit), Math.min(255, col[2] * lit));
+      }
+      px = sx; py = sy;
+      x += Math.cos(th) * ds; y += Math.sin(th) * ds;
+      th += (lado * 3.2 * smooth((s - .4) / .6) + .9 * Math.sin(t * 2 + k + s * 4)) * ds * (1 + c);
+    }
+  }
+}
+
+/* ═════════════ toques ═════════════ */
+function aoTocar(m, now, dt){
+  polvinhos.toque(m, now);
+  POLVO.tocar(m, now);
+  // acariciar o manto
+  MAR.pose(O); mantoPos(.5, PI / 2, 1); xf(tmpP[0], tmpP[1], tmpP[2] + .2);
+  const cx = P[0], cy = P[1], rx = O.sc * .62, ry = O.sc * .8;
+  for (let f = 1; f < m.tips.length; f++){
+    const q = m.tips[f];
+    if (((q.x - cx) / rx) ** 2 + ((q.y - cy) / ry) ** 2 < 1){
+      const mov = clamp(m.speed / 900);
+      const antes = POLVO.carinho;
+      POLVO.carinho = Math.min(1, POLVO.carinho + mov * dt * 2);
+      if (antes < .75 && POLVO.carinho >= .75) POLVO.trocaCor();
+      m.dados.ultOnda = m.dados.ultOnda || 0;
+      if (mov > .08 && now - m.dados.ultOnda > 240){
+        m.dados.ultOnda = now;
+        O.ondas.push({ x: q.x, y: q.y, t0: now, v: O.sc * 1.5, w: O.sc * .14, life: 1.5, a: .45 + mov * .5 });
+        if (O.ondas.length > 7) O.ondas.shift();
+      }
+      break;
+    }
+  }
+}
+function aoBeliscar(m, now){
+  MAR.initAudio();
+  if (polvinhos.belisca(m, now)) return;
+  if (POLVO.beliscar(m, now)) stats.puxoes++;
+}
+function aoSoltar(m, now){
+  if (polvinhos.solta(m, now)) return;
+  POLVO.soltar(m, now);
+}
+function aoFechar(m, now){ tinta(m, now); }
+
+/* ═════════════ cena ═════════════ */
+let pad = null;
+MAR.aoLigarSom(() => { pad = MAR.pad([38, 45, 50, 57], "sine", 600); });
+function cena(t, dt, now){
+  if (O.piscar > 0) O.piscar -= dt; else if (rnd() < dt / 5) O.piscar = .14;
+  O.ondas = O.ondas.filter(r => (now - r.t0) / 1000 < r.life);
+  // nado em pulsos: o manto se contrai, os braços fecham e abrem
+  if (t - O.ultNado > 7 + rnd() * .02){ O.ultNado = t; }
+  const fn = (t - O.ultNado) / 1.6;
+  O.nado = fn < .25 ? smooth(fn / .25) : 1 - smooth((fn - .25) / .75);
+  ESTICA_M = 1 + .12 * O.nado;
+  POLVO.abre = 1 + .1 * Math.sin(t * .45) - .22 * O.nado + .18 * POLVO.excit;
+  O.dX = 0; O.dY = .1 * O.nado;
+  if (O.fuga){
+    const p = (now - O.fuga.t0) / 1000;
+    const k = p < .4 ? smooth(p / .4) : 1 - smooth((p - 1.3) / 2.4);
+    if (p > 3.8) O.fuga = null;
+    O.dX = -O.fuga.lado * .9 * k; O.dY += .18 * k;
+  }
+  O.yaw = .18 * Math.sin(t * .23); O.roll = .05 * Math.sin(t * .31);
+  POLVO.passo(t, dt, now);
+  const dedos = MAR.dedos(now);
+  POLVO.desenhaBracos(t, now, dedos);
+  polvinhos.passo(t, dt, now);
+  polvinhos.desenha(t, now, dedos);
+  desenhaManto(t, now);
+  if (pad && MAR.AC){
+    const tt = MAR.AC.currentTime;
+    pad.g.gain.setTargetAtTime(POLVO.carinho * .5, tt, .25);
+    pad.f.frequency.setTargetAtTime(380 + POLVO.carinho * 1400, tt, .3);
+  }
+}
+function hud(s){
+  const e = id => document.getElementById(id);
+  e("hNotas").textContent = s.notas; e("hVent").textContent = s.ventosas; e("hPux").textContent = s.puxoes;
+  e("hCores").textContent = s.cores; e("hFilh").textContent = s.filhotes;
+}
+
+Object.assign(MAR.ganchos, { aoTocar, aoBeliscar, aoSoltar, aoFechar, cena, hud });
+MAR.monta({
+  nome: "octopus.ascii",
+  dica: "run a finger along the arms · pinch and stretch · grab the baby octopuses · close your hand fast to startle it",
+  titulo: "O C T O P U S",
+  paragrafos: [
+    "An octopus made of letters that changes color. Each arm is a <em>marimba scale</em>: run your finger from the base to the tip and it climbs.",
+    "<em>Pinch an arm and stretch it</em>: it becomes a rope to your hand, gets thinner, the note rises — and the octopus glows all the way to white. Let go and it bounces back in a new color.",
+    "Stroke its head to send clouds of color across it. <em>Close your hand suddenly</em> and it squirts ink and flees.",
+    "<em>On the left</em>, low-pitched baby octopuses: brush past them, or <em>pinch</em> to hold one — it flashes every color and jets away when you let go.",
+  ],
+  hud: [["notes", "hNotas"], ["suckers", "hVent"], ["stretches", "hPux"], ["colors", "hCores"], ["babies", "hFilh"]],
+});
+MAR.inicia();
+window.__polvo = { O, POLVO, BRACOS: POLVO.bracos, tinta, polvinhos }; window.__lulas = polvinhos; window.__filhos = polvinhos;
+})();
+</script>
+</body>
+</html>

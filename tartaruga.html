@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Playable Turtle</title>
+<style>html,body{margin:0;height:100%;background:#04060a}</style>
+</head>
+<body>
+<script src="motor.js"></script>
+<script>
+(() => {
+"use strict";
+const { TAU, PI, clamp, smooth, rnd, P, N, put, xf, xfn, nota } = MAR;
+MAR.correnteX = -.0025; MAR.correnteY = -.0015;
+const stats = Object.assign(MAR.stats, { placas: 0, carregou: 0, filhotes: 0 });
+
+/* ═════════════ a tartaruga-marinha ═════════════
+   Atravessa o mar devagar, "voando" com as nadadeiras da frente.
+   Cada placa do casco é um tambor de madeira afinado. Os filhotes
+   nadam junto; dá para pegar e soltar, como as águas-vivas pequenas. */
+const G = { x: .3, y: .48, margem: .3, periodo: 1.6 };      // o lugar do grupo, que atravessa a tela
+const T = { x: .3, y: .48, vx: 0, vy: 0, sc: 100, yaw: 0, roll: 0, cam: .85, pega: null, olhar: null, cabeca: 0, bate: 0, fase: 0, ultBatida: 0, flash: new Float32Array(13) };
+const VEL = .013;                            // devagar: ~75 s para atravessar
+const daVolta = x => (((x + G.margem) % G.periodo) + G.periodo) % G.periodo - G.margem;
+function layout(W, H){
+  T.sc = Math.max(34, Math.min(W * .15, H * .2));
+  G.margem = 0; G.periodo = 1;                // volta na tela sem buraco
+}
+MAR.aoRedimensionar(layout);
+
+/* casco: placas do meio (5), dos lados (4 + 4) e a borda */
+const A = .85, Bz = .68;
+function placa(u, v, r){
+  if (r > .86) return -1;                                           // borda
+  if (Math.abs(v) < .27) return clamp(Math.floor((u + 1) / 2 * 5), 0, 4);
+  return (v > 0 ? 9 : 5) + clamp(Math.floor((u + 1) / 2 * 4), 0, 3);
+}
+function nasBordas(u, v, r){
+  if (Math.abs(r - .86) < .025) return true;
+  if (r > .86) return Math.abs(Math.sin(Math.atan2(v, u) * 7)) < .12;
+  if (Math.abs(Math.abs(v) - .27) < .025) return true;
+  const n = Math.abs(v) < .27 ? 5 : 4, f = ((u + 1) / 2 * n) % 1;
+  return f < .045 || f > .955;
+}
+const NOTA_PLACA = [];
+for (let i = 0; i < 5; i++) NOTA_PLACA[i] = nota(i, 38);            // meio: Ré2 a Ré3
+for (let i = 0; i < 4; i++){ NOTA_PLACA[5 + i] = nota(i + 3, 45); NOTA_PLACA[9 + i] = nota(i + 5, 45); }
+let somaX = new Float32Array(13), somaY = new Float32Array(13), conta = new Float32Array(13);
+const CENTRO = Array.from({ length: 13 }, () => ({ x: -1e4, y: -1e4, ok: false }));
+
+/* desenha uma tartaruga inteira; lod < 1 para os filhotes */
+function desenhaTartaruga(o, t, now, lod, cores, ehGrande){
+  MAR.pose(o);
+  const fl = o.glowT || 0;
+  if (ehGrande){ somaX.fill(0); somaY.fill(0); conta.fill(0); }
+  // casco
+  const NR = Math.round(16 * lod);
+  for (let ir = 0; ir < NR; ir++){
+    const r = (ir + .5) / NR;
+    const nph = Math.max(6, Math.round((10 + 70 * r) * lod));
+    for (let k = 0; k < nph; k++){
+      const ph = (k + (ir % 2) * .5) / nph * TAU;
+      const u = r * Math.cos(ph), v = r * Math.sin(ph);
+      const x = A * u, z = Bz * v;
+      const y = .4 * Math.pow(Math.max(0, 1 - r * r), .75) + .02 - (r > .86 ? (r - .86) * .3 : 0);
+      xf(x, y, z);
+      const sx = P[0], sy = P[1], sz = P[2];
+      const dydr = -.4 * .75 * 2 * r * Math.pow(Math.max(.02, 1 - r * r), -.25);
+      xfn(-dydr * Math.cos(ph) / A * .5, 1, -dydr * Math.sin(ph) / Bz * .5);
+      const il = 1 / Math.hypot(N[0], N[1], N[2]); N[0] *= il; N[1] *= il; N[2] *= il;
+      const sh = MAR.luz();
+      const id = placa(u, v, r);
+      let c = cores.casco;
+      let luzP = 0;
+      if (id >= 0){
+        // cada placa: centro âmbar, raios escuros saindo do meio
+        const raios = .5 + .5 * Math.sin(Math.atan2(v, u) * 11 + r * 9 + id);
+        const mix = .35 + .45 * raios;
+        c = [cores.casco[0] + (cores.claro[0] - cores.casco[0]) * mix, cores.casco[1] + (cores.claro[1] - cores.casco[1]) * mix, cores.casco[2] + (cores.claro[2] - cores.casco[2]) * mix];
+        if (ehGrande){ somaX[id] += sx; somaY[id] += sy; conta[id]++; luzP = T.flash[id]; }
+      } else c = cores.borda;
+      let code = MAR.rampa(sh, ((ir * 3 + k) % 5) * .5 - 1);
+      let lit = .55 + 1.0 * sh + fl * .3;
+      if (nasBordas(u, v, r)){ code = 43; lit *= .5; }
+      let rr = c[0] * lit, gg = c[1] * lit, bb = c[2] * lit;
+      if (luzP > 0){ rr += (255 - rr) * luzP * .7; gg += (240 - gg) * luzP * .7; bb += (190 - bb) * luzP * .5; }
+      put(sx, sy, sz, code, rr, gg, bb);
+    }
+  }
+  if (ehGrande) for (let i = 0; i < 13; i++){
+    if (conta[i] > 2){ CENTRO[i].x = somaX[i] / conta[i]; CENTRO[i].y = somaY[i] / conta[i]; CENTRO[i].ok = true; }
+    else CENTRO[i].ok = false;
+  }
+  // nadadeiras da frente: longas, "voando" para trás
+  const voo = .6 * Math.sin(o.fase);
+  const pele = cores.pele, NU = Math.round(26 * lod), NV = Math.max(3, Math.round(7 * lod));
+  const cv = Math.cos(voo), sv = Math.sin(voo);
+  for (const lado of [-1, 1]){
+    const bx = A * .45, bz = lado * Bz * .8;
+    // eixo da nadadeira: para fora e para trás, girando para cima e para baixo
+    const dx = -.55, dy = -.84 * sv, dz = lado * .84 * cv;
+    const cx = -1, cy = 0, cz = 0;
+    let nx = dy * cz - dz * cy, ny = dz * cx - dx * cz, nz = dx * cy - dy * cx;
+    const nl = 1 / (Math.hypot(nx, ny, nz) || 1); nx *= nl; ny *= nl; nz *= nl;
+    if (ny < 0){ nx = -nx; ny = -ny; nz = -nz; }
+    for (let a = 0; a < NU; a++){
+      const u = a / (NU - 1);
+      const L = 1.05 * u, corda = .3 * (1 - u * .8) * (1 + .2 * Math.sin(PI * u));
+      for (let b = 0; b < NV; b++){
+        const v = b / (NV - 1) - .25;
+        xf(bx + dx * L + cx * v * corda, .05 + dy * L, bz + dz * L);
+        xfn(nx, ny, nz);
+        const sh = MAR.luz();
+        const escama = ((a * 7 + b * 3) % 6) === 0;
+        const lit = .5 + .85 * sh + fl * .25;
+        put(P[0], P[1], P[2], escama ? 111 : MAR.rampa(.35 + sh * .5), pele[0] * lit, pele[1] * lit, pele[2] * lit);
+      }
+    }
+  }
+  // nadadeiras de trás
+  for (const lado of [-1, 1]){
+    for (let a = 0; a < Math.round(10 * lod) + 2; a++){
+      const u = a / (Math.round(10 * lod) + 1);
+      for (let b = 0; b < 3; b++){
+        xf(-A * .72 - u * .3, .02 + .05 * Math.sin(o.fase * .5 + lado), lado * (Bz * .5 + u * .22 + b * .04));
+        xfn(0, 1, 0);
+        const sh = MAR.luz(), lit = .45 + .8 * sh;
+        put(P[0], P[1], P[2], MAR.rampa(.35 + sh * .4), pele[0] * lit, pele[1] * lit, pele[2] * lit);
+      }
+    }
+  }
+  // cabeça: espia a mão
+  const vira = (o.cabeca || 0);
+  const NH = Math.round(90 * lod);
+  const hx = A + .26, hy = .06 + .03 * Math.sin(t * 1.3 + (o.ph || 0)), hz = vira * .12;
+  for (let k = 0; k < NH; k++){
+    const yy = 1 - (k + .5) / NH * 2, rr = Math.sqrt(1 - yy * yy), th = k * 2.39996;
+    const ex = Math.cos(th) * rr, ez = Math.sin(th) * rr;
+    xf(hx + ex * .27, hy + yy * .15, hz + ez * .17);
+    xfn(ex, yy, ez);
+    const sh = MAR.luz();
+    const escama = Math.sin(ex * 18 + yy * 4) * Math.sin(ez * 16 + yy * 7) > .45;
+    const lit = .45 + .85 * sh + fl * .25;
+    put(P[0], P[1], P[2], escama ? 35 : MAR.rampa(sh), pele[0] * lit, pele[1] * lit, pele[2] * lit);
+  }
+  for (const lado of [-1, 1]){
+    xf(hx + .15, hy + .07, hz + lado * .12);
+    if (P[2] > -.3){ put(P[0], P[1], P[2] + .06, 111, 20, 18, 14); put(P[0] - 1, P[1] - MAR.lh * .3, P[2] + .07, 39, 255, 255, 240); }
+  }
+}
+
+/* ═════════════ filhotes ═════════════ */
+const FILHO_NOTAS = [62, 64, 66, 69, 71];
+const FILHO_POS = [[-.2, -.24], [.1, -.28], [-.05, .27], [.22, .22], [-.3, .16]];
+const COR_GRANDE = { casco: [128, 90, 48], claro: [240, 186, 98], borda: [160, 120, 66], pele: [150, 172, 108] };
+const CORES_FILHO = [
+  { casco: [70, 96, 52], claro: [168, 196, 104], borda: [90, 118, 66], pele: [150, 176, 112] },
+  { casco: [96, 72, 44], claro: [208, 170, 104], borda: [120, 92, 56], pele: [160, 168, 116] },
+  { casco: [58, 86, 84], claro: [140, 200, 176], borda: [80, 110, 104], pele: [140, 180, 150] },
+];
+const filhotes = MAR.criaPequenos({
+  n: 5, notas: FILHO_NOTAS, forcaJato: 220, mola: 1.7,
+  tamanho: (W, H) => Math.max(14, Math.min(H * .068, W * .054)),
+  raioToque: 1.8, raioPega: 2.6,
+  novo: i => ({ dx: FILHO_POS[i][0], dy: FILHO_POS[i][1], cores: CORES_FILHO[i % CORES_FILHO.length], fase: rnd() * 6, dir: 1 }),
+  alvo: (p, t) => ({ x: daVolta(T.x + p.dx + .02 * Math.sin(t * .6 + p.ph)), y: T.y + p.dy + .03 * Math.sin(t * 1.2 + p.ph) }),
+  get periodo(){ return G.periodo; },
+  direcaoJato: () => -.25 + (rnd() - .5) * .5,
+  aoEncostar(p){ MAR.tambor(p.base, .5, p.x); },
+  aoPegar(p){ MAR.tambor(p.base + 12, .6, p.x); MAR.sino(p.base, .35, p.x); stats.filhotes++; },
+  aoSoltar(p){
+    for (let k = 0; k < 3; k++) setTimeout(() => MAR.tambor(nota(FILHO_NOTAS.indexOf(p.base) + k * 2, 62), .5 - k * .1, p.x), k * 90);
+    MAR.soltaBolhas(p.x * MAR.W, p.y * MAR.H, 14, [190, 220, 170], .9);
+  },
+  passo(p, t, dt){
+    const vx = p.vx * MAR.W;
+    if (vx > 20) p.dir = 1; else if (vx < -20) p.dir = -1;
+    p.fase += dt * (2.2 + Math.min(6, Math.abs(vx) * .03) + (p.hold ? 9 : 0) + p.kick * 5);
+  },
+  desenha(p, t, now){
+    desenhaTartaruga({ x: p.x, y: p.y, sc: p.sc, yaw: .25 * Math.sin(t * .4 + p.ph), roll: p.hold ? .3 * Math.sin(t * 11) : 0, cam: .85,
+      espelho: p.dir < 0, fase: p.fase, glowT: p.glowT, ph: p.ph }, t, now, .55, p.cores, false);
+  },
+});
+
+/* ═════════════ toques ═════════════ */
+function aoTocar(m, now, dt){
+  filhotes.toque(m, now);
+  T.olhar = { x: m.px, y: m.py };
+  m.dados.ult = m.dados.ult || {}; m.dados.ultNota = m.dados.ultNota || 0;
+  T.ultPlaca = T.ultPlaca || new Float32Array(13);
+  const rp = T.sc * .24;
+  for (let f = 1; f < m.tips.length; f++){
+    const q = m.tips[f];
+    let best = -1, bd = 1e9;
+    for (let i = 0; i < 13; i++){
+      if (!CENTRO[i].ok) continue;
+      const d = Math.hypot(q.x - CENTRO[i].x, q.y - CENTRO[i].y);
+      if (d < rp && d < bd){ bd = d; best = i; }
+    }
+    if (best < 0){ m.dados.ult[f] = -1; continue; }
+    if (m.dados.ult[f] === best) continue;
+    m.dados.ult[f] = best;
+    if (now - T.ultPlaca[best] < 150 || now - m.dados.ultNota < 50) continue;
+    T.ultPlaca[best] = now; m.dados.ultNota = now;
+    const vel = clamp(.45 + m.speed / 2200, .45, 1);
+    MAR.tambor(NOTA_PLACA[best], vel, q.x / MAR.W);
+    T.flash[best] = 1; stats.placas++;
+  }
+  // encostar na cabeça: ela olha e responde baixinho
+  MAR.pose({ x: T.x, y: T.y, sc: T.sc, yaw: T.yaw, roll: T.roll, cam: T.cam });
+  xf(A + .3, .06, 0);
+  const d = Math.hypot(m.tips[1].x - P[0], m.tips[1].y - P[1]);
+  if (d < T.sc * .35 && now - (T.ultCabeca || 0) > 1400){ T.ultCabeca = now; MAR.grave(38, .35, T.x); T.cabeca = (m.tips[1].y < P[1]) ? 1 : -1; }
+}
+function aoBeliscar(m, now){
+  MAR.initAudio();
+  if (filhotes.belisca(m, now)) return;
+  // pegar pelo casco: ela vem junto, e cada braçada vira uma batida
+  const d = Math.hypot(m.px - T.x * MAR.W, m.py - T.y * MAR.H);
+  if (d < T.sc * .9){ T.pega = m; T.ox = T.x * MAR.W - m.px; T.oy = T.y * MAR.H - m.py; stats.carregou++; MAR.tambor(38, .9, T.x); }
+}
+function aoSoltar(m, now){
+  if (filhotes.solta(m, now)) return;
+  if (T.pega === m){ T.pega = null; MAR.soltaBolhas(T.x * MAR.W, T.y * MAR.H, 24, [190, 210, 170], 1); }
+}
+
+/* ═════════════ cena ═════════════ */
+function cena(t, dt, now){
+  G.x = daVolta(t * VEL + .3); G.y = .47 + .03 * Math.sin(t * .15);
+  // a grande segue o lugar do grupo (ou a sua mão, se você pegou)
+  if (T.pega){
+    T.x += ((T.pega.px + T.ox * .5) / MAR.W - T.x) * .2; T.y += ((T.pega.py + T.oy * .5) / MAR.H - T.y) * .2;
+    T.vx = T.vy = 0;
+  } else {
+    if (Math.abs(G.x - T.x) > G.periodo / 2) T.x += Math.sign(G.x - T.x) * G.periodo;
+    const k = 1.2;
+    T.vx += ((G.x - T.x) * k * k - (T.vx - VEL) * 2 * k) * dt;
+    T.vy += ((G.y - T.y) * k * k - T.vy * 2 * k) * dt;
+    T.x += T.vx * dt; T.y += T.vy * dt;
+  }
+  // braçadas: mais rápidas quando você segura
+  const ritmo = T.pega ? 3.4 : 1.5;
+  const antes = Math.sin(T.fase);
+  T.fase += dt * ritmo;
+  if (T.pega && antes > 0 && Math.sin(T.fase) <= 0){
+    // descida da nadadeira = batida; a altura da mão escolhe a nota
+    const alt = clamp(1 - T.pega.py / MAR.H);
+    MAR.tambor(nota(Math.round(alt * 7), 38), .6, T.x);
+    MAR.soltaBolhas(T.x * MAR.W, T.y * MAR.H + T.sc * .3, 6, [190, 210, 170], .5);
+  }
+  T.yaw = .12 * Math.sin(t * .3); T.roll = .06 * Math.sin(T.fase);
+  T.cabeca *= Math.exp(-dt * .8);
+  for (let i = 0; i < 13; i++) T.flash[i] *= Math.exp(-dt * 3);
+  filhotes.passo(t, dt, now);
+  filhotes.desenha(t, now);
+  const meia = 1.6 * T.sc / MAR.W;
+  if (T.x - meia < 0 || T.x + meia > 1) desenhaTartaruga(Object.assign({}, T, { x: T.x > .5 ? T.x - 1 : T.x + 1 }), t, now, 1, COR_GRANDE, false);
+  desenhaTartaruga(T, t, now, 1, COR_GRANDE, true);
+  if (MAR.maosAtivas(now).length === 0) T.olhar = null;
+}
+function hud(s){
+  const e = id => document.getElementById(id);
+  e("hNotas").textContent = s.notas; e("hPlacas").textContent = s.placas; e("hCarr").textContent = s.carregou; e("hFilh").textContent = s.filhotes;
+}
+Object.assign(MAR.ganchos, { aoTocar, aoBeliscar, aoSoltar, cena, hud });
+MAR.monta({
+  nome: "turtle.ascii",
+  dica: "tap the shell plates · pinch the shell and set the beat · grab the hatchlings",
+  titulo: "S E A   T U R T L E",
+  paragrafos: [
+    "A sea turtle made of letters crosses the sea slowly, with its hatchlings swimming alongside.",
+    "Each <em>plate of the shell is a tuned wooden drum</em>: the middle ones are low, the side ones higher. Tap with your fingers.",
+    "<em>Pinch the shell</em> to carry the turtle with you: every flipper stroke becomes a beat, and the height of your hand picks the note. The <em>hatchlings</em> you grab and release, like the little jellyfish.",
+  ],
+  hud: [["notes", "hNotas"], ["plates", "hPlacas"], ["carried", "hCarr"], ["hatchlings", "hFilh"]],
+});
+MAR.inicia();
+window.__tart = { T, G, CENTRO, filhotes };
+window.__filhotes = filhotes;
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Playable Jellyfish</title>
+<style>
+  :root{
+    --bg:#04060a; --ink:#7d8798; --dim:#343b48; --soft:#5f6879; --hi:#c9d1dd; --blue:#6ea8ff;
+  }
+  html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;
+    font-family:ui-monospace,"JetBrains Mono","SF Mono",Menlo,Consolas,monospace;color:var(--ink)}
+  #cv{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
+  #video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;left:0;top:0}
+  #hint{position:fixed;top:12px;left:16px;font-size:10.5px;color:var(--dim);letter-spacing:.02em}
+  #volta{color:var(--soft);text-decoration:none;border:1px solid #1b2130;border-radius:999px;padding:3px 9px;margin-right:10px}
+  #volta:hover{color:var(--hi);border-color:#2b3446}
+  #state{position:fixed;top:12px;right:16px;font-size:11px;color:var(--blue);letter-spacing:.04em}
+  #hud{position:fixed;left:16px;bottom:12px;font-size:10.5px;line-height:1.7;color:var(--soft);pointer-events:none}
+  #hud .name{color:#aab3c2}
+  #hud .row span{margin-right:20px;white-space:nowrap}
+  #hud b{color:var(--hi);font-weight:400;margin-left:6px}
+  #ctl{position:fixed;right:16px;bottom:12px;display:flex;gap:8px}
+  #ctl button{font:inherit;font-size:10.5px;color:var(--soft);background:transparent;border:1px solid #1b2130;
+    padding:5px 10px;border-radius:999px;cursor:pointer;letter-spacing:.04em}
+  #ctl button:hover{color:var(--hi);border-color:#2b3446}
+  #ctl button.on{color:var(--blue);border-color:#24365a}
+  #intro{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at 70% 45%,rgba(20,40,90,.35),rgba(4,6,10,.92) 60%);z-index:5}
+  #intro .box{max-width:460px;padding:0 20px}
+  #intro h1{font-weight:400;font-size:13px;letter-spacing:.5em;color:var(--hi);margin:0 0 18px}
+  #intro p{font-size:12px;line-height:1.8;color:var(--ink);margin:0 0 10px}
+  #intro p em{font-style:normal;color:var(--hi)}
+  #intro .bt{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+  #intro button{font:inherit;font-size:11.5px;letter-spacing:.08em;padding:10px 18px;border-radius:999px;cursor:pointer;
+    background:transparent;color:var(--hi);border:1px solid #2b3446}
+  #intro button.pri{background:#0f1a30;border-color:#2c4a86;color:#dbe6ff}
+  #intro button:hover{border-color:var(--blue)}
+  #err{display:none;color:#e88;font-size:11px;line-height:1.7;margin-top:14px}
+  @media (max-width:640px){ #hud{display:none} #hint{right:16px} }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<video id="video" playsinline muted></video>
+<div id="hint"><a id="volta" href="index.html" title="Back to the aquarium menu">← aquarium</a> sweep your hand over the big one · pinch the little ones</div>
+<div id="state">● idle</div>
+<div id="hud">
+  <div class="name">jellyfish.ascii</div>
+  <div class="row"><span>notes<b id="hNotas">0</b></span><span>tentacles played<b id="hTent">0</b></span><span>pinches<b id="hBel">0</b></span></div>
+  <div class="row"><span>colors<b id="hCores">0</b></span><span>letters<b id="hLetras">0</b></span></div>
+</div>
+<div id="ctl">
+  <button id="bMar" class="on" title="A low, calm drone that breathes with the jellyfish">sea on</button>
+  <button id="bCam" title="Switch between camera and mouse">camera</button>
+</div>
+<div id="intro"><div class="box">
+  <h1>J E L L Y F I S H</h1>
+  <p>A jellyfish made of letters that sings when you touch it.</p>
+  <p><em>On the right</em>, the big one: run your hand through the tentacles like harp strings, and stroke the bell to make it sing.</p>
+  <p><em>On the left</em>, the little ones play low notes: brush past them, or <em>pinch</em> (thumb and index together) to hold one — let go and it shoots away.</p>
+  <p style="color:var(--soft)">Best with headphones, your hand about an arm's length from the camera.</p>
+  <div class="bt"><button class="pri" id="bStart">start with camera</button><button id="bMouse">use the mouse</button><a href="index.html" style="font:inherit;font-size:11.5px;letter-spacing:.08em;padding:10px 18px;border-radius:999px;color:var(--hi);border:1px solid #2b3446;text-decoration:none">back</a></div>
+  <div id="err"></div>
+</div></div>
+
+<script>
+(() => {
+"use strict";
+const TAU = Math.PI * 2, PI = Math.PI;
+const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
+const smooth = x => { x = clamp(x); return x * x * (3 - 2 * x); };
+function rng(seed){ return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const rnd = rng(11);
+const $ = id => document.getElementById(id);
+
+/* ═════════════ som: calmo, com muito espaço ═════════════ */
+const PENTA = [0, 2, 4, 7, 9];                       // Ré maior pentatônica: não existe nota errada
+const nota = (i, base) => base + 12 * Math.floor(i / 5) + PENTA[((i % 5) + 5) % 5];
+const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+let AC = null, bus, comp, padG, padF, padOsc = [], marG, marOn = true;
+const stats = { notas: 0, tent: 0, bel: 0, cores: 0 };
+function impulso(seg){
+  const n = Math.floor(AC.sampleRate * seg), b = AC.createBuffer(2, n, AC.sampleRate);
+  for (let c = 0; c < 2; c++){
+    const d = b.getChannelData(c);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.4);
+  }
+  return b;
+}
+function initAudio(){
+  if (AC){ AC.resume && AC.resume(); return; }
+  AC = new (window.AudioContext || window.webkitAudioContext)();
+  comp = AC.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 3;
+  const out = AC.createGain(); out.gain.value = .85;
+  comp.connect(out); out.connect(AC.destination);
+  bus = AC.createGain();
+  const dry = AC.createGain(); dry.gain.value = .55;
+  const verb = AC.createConvolver(); verb.buffer = impulso(5.5);
+  const wet = AC.createGain(); wet.gain.value = .75;
+  bus.connect(dry); dry.connect(comp);
+  bus.connect(verb); verb.connect(wet); wet.connect(comp);
+  // pad do sino: acorde aberto que só aparece quando você acaricia
+  padG = AC.createGain(); padG.gain.value = 0;
+  padF = AC.createBiquadFilter(); padF.type = "lowpass"; padF.frequency.value = 900; padF.Q.value = .5;
+  padG.connect(padF); padF.connect(bus);
+  for (const m of [62, 69, 76, 78, 81]){
+    for (const dt of [-4, 4]){
+      const o = AC.createOscillator(); o.type = "sine"; o.frequency.value = hz(m); o.detune.value = dt;
+      const g = AC.createGain(); g.gain.value = .05;
+      o.connect(g); g.connect(padG); o.start(); padOsc.push(o);
+    }
+  }
+  // mar: um Ré grave que respira com a grande
+  marG = AC.createGain(); marG.gain.value = 0;
+  const mf = AC.createBiquadFilter(); mf.type = "lowpass"; mf.frequency.value = 320;
+  marG.connect(mf); mf.connect(bus);
+  for (const [m, g0] of [[38, .5], [45, .28], [50, .12]]){
+    const o = AC.createOscillator(); o.type = "sine"; o.frequency.value = hz(m);
+    const g = AC.createGain(); g.gain.value = g0; o.connect(g); g.connect(marG); o.start();
+  }
+}
+function panner(x){
+  if (!AC.createStereoPanner) return null;
+  const p = AC.createStereoPanner(); p.pan.value = clamp(x * 2 - 1, -1, 1) * .7; return p;
+}
+/* sino suave: tipo celesta/kalimba debaixo d'água */
+function sino(m, vel, x){
+  if (!AC) return;
+  const t = AC.currentTime, f = hz(m);
+  const g = AC.createGain(); g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(.2 * vel, t + .008);
+  g.gain.exponentialRampToValueAtTime(.0001, t + 3.2);
+  const p = panner(x);
+  if (p){ g.connect(p); p.connect(bus); } else g.connect(bus);
+  for (const [mul, a, dec] of [[1, 1, 3.2], [2.005, .22, 1.4], [4.01, .06, .6]]){
+    const o = AC.createOscillator(); o.type = "sine"; o.frequency.value = f * mul;
+    const og = AC.createGain(); og.gain.setValueAtTime(a, t); og.gain.exponentialRampToValueAtTime(.0001, t + dec);
+    o.connect(og); og.connect(g); o.start(t); o.stop(t + dec + .05);
+  }
+  stats.notas++;
+}
+/* grave: corpo redondo, sem ataque duro */
+function grave(m, vel, x){
+  if (!AC) return;
+  const t = AC.currentTime, f = hz(m);
+  const lp = AC.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.setValueAtTime(380 + vel * 900, t);
+  lp.frequency.exponentialRampToValueAtTime(220, t + 2.5);
+  const g = AC.createGain(); g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(.42 * vel, t + .03);
+  g.gain.exponentialRampToValueAtTime(.0001, t + 3.8);
+  const p = panner(x);
+  lp.connect(g); if (p){ g.connect(p); p.connect(bus); } else g.connect(bus);
+  for (const [mul, a, type] of [[1, 1, "sine"], [2, .3, "sine"], [3, .08, "triangle"]]){
+    const o = AC.createOscillator(); o.type = type; o.frequency.value = f * mul;
+    const og = AC.createGain(); og.gain.value = a;
+    o.connect(og); og.connect(lp); o.start(t); o.stop(t + 3.9);
+  }
+  stats.notas++;
+}
+/* jato: um sopro de bolhas quando a pequena dispara */
+function jato(x){
+  if (!AC) return;
+  const t = AC.currentTime, n = Math.floor(AC.sampleRate * .7);
+  const b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1);
+  const s = AC.createBufferSource(); s.buffer = b;
+  const bp = AC.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 1.4;
+  bp.frequency.setValueAtTime(300, t); bp.frequency.exponentialRampToValueAtTime(1800, t + .6);
+  const g = AC.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.07, t + .05);
+  g.gain.exponentialRampToValueAtTime(.0001, t + .7);
+  const p = panner(x);
+  s.connect(bp); bp.connect(g); if (p){ g.connect(p); p.connect(bus); } else g.connect(bus);
+  s.start(t);
+}
+
+/* ═════════════ tela de letras ═════════════ */
+const RAMP = ".:-;!i1tfjlrxnuvczsXYUJCLQ0OZmwqpdbkhao#MW&8%B@$";
+const cv = $("cv"), ctx = cv.getContext("2d");
+const grid = document.createElement("canvas"), gctx = grid.getContext("2d");
+const glow = document.createElement("canvas"), wctx = glow.getContext("2d");
+ctx.filter = "blur(2px)"; const BLOOM = ctx.filter === "blur(2px)"; ctx.filter = "none";
+let W = 0, H = 0, DPR = 1, fs, cw, lh, cols, rows;
+let zb, chb, cr, cg, cb;
+const CH = []; for (let i = 0; i < 128; i++) CH[i] = String.fromCharCode(i);
+function resize(){
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = innerWidth; H = innerHeight;
+  for (const c of [cv, grid]){ c.width = W * DPR; c.height = H * DPR; }
+  glow.width = (W * DPR) >> 1; glow.height = (H * DPR) >> 1;
+  lh = clamp(H / 82, 8, 15); fs = lh / 1.18;
+  gctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  gctx.font = fs + 'px ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace';
+  gctx.textBaseline = "top";
+  cw = gctx.measureText("M").width || fs * .6;
+  cols = Math.max(1, Math.floor(W / cw)); rows = Math.max(1, Math.floor(H / lh));
+  const n = cols * rows;
+  zb = new Float32Array(n); chb = new Uint8Array(n);
+  cr = new Uint8ClampedArray(n); cg = new Uint8ClampedArray(n); cb = new Uint8ClampedArray(n);
+  layout();
+}
+function put(sx, sy, z, code, r, g, b){
+  const cx = (sx / cw) | 0, cy = (sy / lh) | 0;
+  if (cx < 0 || cy < 0 || cx >= cols || cy >= rows) return;
+  const i = cy * cols + cx;
+  if (z > zb[i]){ zb[i] = z; chb[i] = code; cr[i] = r; cg[i] = g; cb[i] = b; }
+}
+function slopeChar(dx, dy, flat){
+  let a = Math.atan2(-dy, dx) * 180 / PI; if (a < 0) a += 180;
+  if (a < 22.5 || a >= 157.5) return flat;
+  if (a < 67.5) return 47;
+  if (a < 112.5) return 124;
+  return 92;
+}
+
+/* ═════════════ câmera 3D compartilhada ═════════════ */
+const PITCH = .22, CAMZ = 7, cP = Math.cos(PITCH), sP = Math.sin(PITCH);
+const LX = -.45, LY = .62, LZ = .64;
+let cS, sS, cW, sW, dX, bob, OX, OY, SC;
+let SX, SY, Z, NX, NY, NZ;
+function pose(j, t){
+  cS = Math.cos(j.spin * t + j.ph); sS = Math.sin(j.spin * t + j.ph);
+  const sway = j.sway * Math.sin(.55 * t + j.ph) + j.tilt; cW = Math.cos(sway); sW = Math.sin(sway);
+  dX = .06 * Math.sin(.37 * t + j.ph);
+  bob = -.06 * j.c + .04 * Math.sin(.7 * t + j.ph);
+  OX = j.x * W; OY = j.y * H; SC = j.sc;
+}
+function xf(x, y, z){
+  const x1 = x * cS + z * sS, z1 = -x * sS + z * cS;
+  let x2 = x1 * cW - y * sW, y2 = x1 * sW + y * cW;
+  x2 += dX; y2 += bob;
+  const y3 = y2 * cP - z1 * sP, z3 = y2 * sP + z1 * cP;
+  const f = CAMZ / (CAMZ - z3);
+  SX = OX + x2 * SC * f; SY = OY - y3 * SC * f; Z = z3;
+}
+function xfn(x, y, z){
+  const x1 = x * cS + z * sS, z1 = -x * sS + z * cS;
+  const x2 = x1 * cW - y * sW, y2 = x1 * sW + y * cW;
+  NX = x2; NY = y2 * cP - z1 * sP; NZ = y2 * sP + z1 * cP;
+}
+
+/* ═════════════ as águas-vivas ═════════════ */
+const BELL_R = 1, BELL_H = .95, CURL = 1.78, LAPPETS = 16, STRIPES = 8, FLARE = .08, RIM_LAG = .2;
+const PALS = [
+  [[40, 80, 255], [235, 240, 255], [175, 195, 255], [140, 165, 230]],
+  [[60, 200, 230], [255, 140, 220], [255, 80, 170], [120, 220, 230]],
+  [[230, 60, 170], [80, 200, 255], [90, 230, 240], [230, 120, 175]],
+  [[150, 90, 255], [80, 200, 255], [255, 200, 60], [210, 140, 255]],
+  [[70, 220, 110], [250, 230, 80], [255, 150, 40], [150, 220, 120]],
+  [[255, 90, 180], [255, 220, 90], [80, 220, 255], [240, 110, 170]],
+  [[80, 230, 255], [70, 100, 255], [255, 120, 200], [230, 200, 255]],
+  [[255, 70, 50], [255, 170, 50], [170, 110, 255], [255, 170, 90]],
+];
+function bellShape(u, th, c, out){
+  const a = u * CURL;
+  const wide = BELL_R * Math.pow(Math.sin(a), .9) * (1 + .06 * u ** 6 * Math.cos(LAPPETS * th)) * (1 + FLARE * u ** 8 - .30 * c * u);
+  const tall = BELL_H * (Math.cos(a) - Math.cos(CURL)) / (1 - Math.cos(CURL)) * (1 + .15 * c);
+  out[0] = wide * Math.cos(th); out[1] = tall; out[2] = wide * Math.sin(th);
+}
+function novaMedusa(o){
+  const j = Object.assign({ x: .5, y: .5, sc: 100, spin: .3, ph: 0, sway: .09, tilt: 0, beat: 3.2, beatPh: 0,
+    c: 0, cR: 0, kick: 0, hold: 0, pal: 0, palOld: 0, wave: 9, ripples: [], vib: [], tents: 14, tentLen: 2.5,
+    arms: 0, nu: 40, nth: 120, ns: 200, hover: 0, glowT: 0, vx: 0, vy: 0, base: 50, poly: [] }, o);
+  const n = j.nu * j.nth;
+  j.U = new Float32Array(n); j.TH = new Float32Array(n); j.h1 = new Float32Array(n);
+  for (let i = 0, k = 0; i < j.nu; i++) for (let q = 0; q < j.nth; q++, k++){
+    j.U[k] = (i + .5) / j.nu; j.TH[k] = (q + (i % 2) * .5) / j.nth * TAU; j.h1[k] = rnd();
+  }
+  for (let k = 0; k < j.tents; k++) j.vib.push({ a: 0, t0: 0 });
+  return j;
+}
+/* a contração: rápida para dentro, lenta para fora — mais o "susto" do toque */
+function pulso(j, t){
+  const ph = ((((t + j.beatPh) % j.beat) + j.beat) % j.beat) / j.beat;
+  return ph < .26 ? smooth(ph / .26) : 1 - smooth((ph - .26) / .74);
+}
+let R_, G_, B_;
+function tinta(j, way, slot){
+  const o = PALS[j.palOld][slot], n = PALS[j.pal][slot];
+  const d = j.wave - way;
+  const on = smooth(d / .2), band = .85 * Math.exp(-((d / .07) ** 2));
+  R_ = o[0] + (n[0] - o[0]) * on; G_ = o[1] + (n[1] - o[1]) * on; B_ = o[2] + (n[2] - o[2]) * on;
+  R_ += (255 - R_) * band; G_ += (255 - G_) * band; B_ += (255 - B_) * band;
+}
+function trocaCor(j){
+  j.palOld = j.pal; j.pal = (j.pal + 1) % PALS.length; j.wave = 0; stats.cores++;
+}
+const tmp = [0, 0, 0];
+function luzOnda(j, sx, sy, now){
+  let L = 0;
+  for (const r of j.ripples){
+    const age = (now - r.t0) / 1000;
+    const rad = age * r.v, d = Math.hypot(sx - r.x, sy - r.y);
+    L += Math.exp(-(((d - rad) / (r.w)) ** 2)) * Math.max(0, 1 - age / r.life) * r.a;
+  }
+  return Math.min(1.2, L);
+}
+function desenhaMedusa(j, t, now, dedos){
+  const cC = j.c, cR = j.cR;
+  pose(j, t);
+  const n = j.U.length, temOnda = j.ripples.length > 0;
+  const lit0 = .3 + j.glowT * .35;
+  for (let k = 0; k < n; k++){
+    const u = j.U[k], th = j.TH[k];
+    bellShape(u, th, cC + (cR - cC) * u, tmp);
+    const x0 = tmp[0], y0 = tmp[1], z0 = tmp[2];
+    xf(x0, y0, z0);
+    const il = 1 / Math.hypot(x0, (y0 + .35) * 1.1, z0);
+    xfn(x0 * il, (y0 + .35) * 1.1 * il, z0 * il);
+    const lam = Math.max(0, NX * LX + NY * LY + NZ * LZ);
+    let shade = clamp(.04 + .62 * lam + .2 * Math.max(0, NZ));
+    const luz = temOnda ? luzOnda(j, SX, SY, now) : 0;
+    shade = clamp(shade + luz * .5);
+    const ri = clamp(Math.floor(shade * (RAMP.length - 1) + (j.h1[k] - .5) * 4), 0, RAMP.length - 1);
+    const w = smooth((Math.cos(STRIPES * th + .5 * Math.sin(3 * u)) - .45) / .45) * smooth((u - .12) / .25);
+    const way = u * .32;
+    tinta(j, way, 0); const r0 = R_, g0 = G_, b0 = B_;
+    tinta(j, way, 1);
+    const lit = lit0 + .8 * shade;
+    let r = (r0 + (R_ - r0) * w) * lit, g = (g0 + (G_ - g0) * w) * lit, b = (b0 + (B_ - b0) * w) * lit;
+    if (luz > 0){ r += (255 - r) * luz * .55; g += (255 - g) * luz * .55; b += (255 - b) * luz * .55; }
+    put(SX, SY, Z, RAMP.charCodeAt(ri), r, g, b);
+  }
+  // borda recortada
+  let px = 0, py = 0;
+  const NR = Math.max(60, j.nth * 2);
+  for (let q = 0; q <= NR; q++){
+    const th = q / NR * TAU;
+    bellShape(1, th, cR, tmp);
+    xf(tmp[0], tmp[1] - .01, tmp[2]);
+    if (q > 0 && Z > -.3){
+      tinta(j, .33, 1);
+      const lit = .55 + .45 * clamp(Z + .5) + j.glowT * .3;
+      put(SX, SY, Z + .05, slopeChar(SX - px, SY - py, 95), R_ * lit, G_ * lit, B_ * lit);
+    }
+    px = SX; py = SY;
+  }
+  if (j.arms) bracos(j, t);
+  tentaculos(j, t, now, dedos);
+}
+function bracos(j, t){
+  const NS = 70, NW = 9, ARM_LEN = 1.55, ARM_WIDE = .2;
+  const pX = new Float32Array(NW), pY = new Float32Array(NW);
+  for (let k = 0; k < j.arms; k++){
+    const thk = k * TAU / j.arms + .4;
+    for (let i = 0; i < NS; i++){
+      const sg = i / (NS - 1);
+      const c = j.c * .7 + j.cR * .3;
+      const out = (.05 + .13 * Math.sin(PI * Math.pow(sg, .8))) * (1 - .4 * c);
+      const y = .15 - ARM_LEN * sg * (1 + .1 * c);
+      const tw = thk + 1.2 + 2.6 * sg + .3 * Math.sin(t * .7 + k);
+      const wide = ARM_WIDE * (.3 + .9 * sg) * (1 - smooth((sg - .72) / .28)) + .02;
+      const ct = Math.cos(tw), st = Math.sin(tw);
+      for (let m = 0; m < NW; m++){
+        const w = m / (NW - 1) * 2 - 1, aw = Math.abs(w);
+        const fr = .06 * aw ** 1.5 * Math.sin(13 * sg - 3.2 * t + 2.6 * w + 2 * k);
+        xf(out * Math.cos(thk) + w * wide * ct - fr * st, y + .03 * aw * Math.sin(9 * sg - 2 * t + k), out * Math.sin(thk) + w * wide * st + fr * ct);
+        tinta(j, .32 + .45 * sg, 2);
+        const shade = .3 + .6 * (.5 + .5 * Math.sin(11 * sg - 2.5 * t + 3 * w + k)) * (1 - .4 * aw);
+        const lit = (.35 + .7 * shade) * (.75 + .25 * clamp(Z + .6)) + j.glowT * .2;
+        const code = (aw === 1 && i > 0) ? slopeChar(SX - pX[m], SY - pY[m], 45) : RAMP.charCodeAt(clamp(Math.floor(shade * 30 + 6), 0, RAMP.length - 1));
+        put(SX, SY, Z, code, R_ * lit, G_ * lit, B_ * lit);
+        pX[m] = SX; pY[m] = SY;
+      }
+    }
+  }
+}
+/* tentáculos: abrem caminho para a mão e vibram quando tocados */
+function tentaculos(j, t, now, dedos){
+  const NS = j.ns;
+  const afasta = j.sc * .55;
+  const passo = Math.max(3, Math.floor(NS / 34));
+  for (let k = 0; k < j.tents; k++){
+    const ph = k * 2.399, phk = k * TAU / j.tents + .13;
+    const vb = j.vib[k];
+    const va = vb.a * Math.exp(-(now - vb.t0) / 900);
+    const linha = (j.poly[k] = j.poly[k] || []);
+    linha.length = 0;
+    for (const dr of [-.022, .022]){
+      let px = 0, py = 0;
+      for (let i = 0; i < NS; i++){
+        const sg = i / (NS - 1), reach = j.tentLen * sg;
+        const c = j.c * (1 - sg) + j.cR * sg;
+        const rimR = BELL_R * Math.pow(Math.sin(CURL), .9) * (1 + FLARE - .30 * c);
+        const r = .95 * rimR * (1 - .22 * smooth(reach * .8)) + .24 * Math.pow(sg, .7) * Math.sin(1.7 * t - 4.2 * reach + 3 * ph) + dr;
+        const ang = phk + .45 * sg * Math.sin(.8 * t + ph);
+        const x = r * Math.cos(ang) + .32 * Math.pow(sg, 1.4) * Math.sin(1.1 * t - 2.4 * reach + ph);
+        const z = r * Math.sin(ang);
+        const y = -.03 - reach * (1 + .06 * c) + .03 * Math.sin(2.3 * t - 7 * reach + ph);
+        xf(x, y, z);
+        let sx = SX, sy = SY;
+        if (dr < 0 && i % passo === 0 && sg > .1) linha.push(sx, sy);   // a corda "de verdade", sem desvio
+        if (va > .01) sx += Math.sin(sg * 18 - (now - vb.t0) / 40) * va * j.sc * .09 * Math.sin(PI * sg);
+        for (const d of dedos){                                  // a água abre em volta do dedo
+          const dx = sx - d.x, dy = sy - d.y, dd = Math.hypot(dx, dy);
+          if (dd < afasta && dd > .1){ const f = (1 - dd / afasta) ** 2 * afasta * .55 * Math.min(1, sg * 3); sx += dx / dd * f; sy += dy / dd * f; }
+        }
+        if (i > 0){
+          tinta(j, .35 + .65 * sg, 3);
+          const lit = (.45 + .45 * clamp((Z + 1.2) / 2.4)) * (1 - .35 * sg) + va * .7 + j.glowT * .25;
+          put(sx, sy, Z - .02, slopeChar(sx - px, sy - py, 95), R_ * lit, G_ * lit, B_ * lit);
+        }
+        px = sx; py = sy;
+      }
+    }
+  }
+}
+
+/* o mar ao fundo: estrelas e poeira subindo */
+const STARS = Array.from({ length: 300 }, () => ({ x: rnd(), y: rnd(), sp: .5 + rnd() * 2, ph: rnd() * TAU, c: rnd(), big: rnd() < .025 }));
+function mar(t){
+  for (const s of STARS){
+    const b = .16 + .36 * (.5 + .5 * Math.sin(t * s.sp + s.ph));
+    const v = b * 200, sx = s.x * W, sy = ((s.y - t * .004 * s.sp) % 1 + 1) % 1 * H;
+    put(sx, sy, -1e9, s.c < .75 ? 46 : s.c < .92 ? 43 : 42, v, v * 1.02, v * 1.12);
+    if (s.big && b > .48){
+      const d = v * .55;
+      put(sx - cw, sy, -1e9, 45, d, d, d); put(sx + cw, sy, -1e9, 45, d, d, d);
+      put(sx, sy - lh, -1e9, 124, d, d, d); put(sx, sy + lh, -1e9, 124, d, d, d);
+    }
+  }
+}
+/* bolhas e faíscas: sobem devagar e se desfazem */
+const BOLHAS = [];
+function soltaBolhas(x, y, n, cor, forca){
+  for (let i = 0; i < n; i++){
+    if (BOLHAS.length > 260) BOLHAS.shift();
+    const a = rnd() * TAU, v = (20 + rnd() * 70) * forca;
+    BOLHAS.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30 * forca, vida: 1.6 + rnd() * 1.4, idade: 0, cor, s: rnd() });
+  }
+}
+function passoBolhas(dt){
+  for (let i = BOLHAS.length - 1; i >= 0; i--){
+    const b = BOLHAS[i];
+    b.idade += dt;
+    if (b.idade > b.vida){ BOLHAS.splice(i, 1); continue; }
+    b.vx *= Math.exp(-1.8 * dt); b.vy = b.vy * Math.exp(-1.8 * dt) - 22 * dt;
+    b.x += (b.vx + Math.sin(b.idade * 3 + b.s * 9) * 8) * dt; b.y += b.vy * dt;
+    const f = (1 - b.idade / b.vida);
+    put(b.x, b.y, 7, b.idade / b.vida < .5 ? (b.s < .5 ? 111 : 42) : (b.s < .6 ? 46 : 44), b.cor[0] * f, b.cor[1] * f, b.cor[2] * f);
+  }
+}
+
+/* ═════════════ cena ═════════════ */
+let GRANDE, PEQ = [];
+const PEQ_BASE = [38, 45, 50, 52, 57];      // Ré2 Lá2 Ré3 Mi3 Lá3
+function layout(){
+  const mn = Math.min(W, H);
+  if (!GRANDE){
+    GRANDE = novaMedusa({ x: .70, y: .30, sc: 100, spin: .26, beat: 3.6, arms: 4, tents: 14, nu: 48, nth: 150, ns: 220, pal: 0, palOld: 0 });
+    for (let i = 0; i < 5; i++){
+      PEQ.push(novaMedusa({ x: .10 + (i % 3) * .14 + rnd() * .03, y: .28 + Math.floor(i / 3) * .3 + (i % 2) * .1, sc: 30,
+        spin: .4 + rnd() * .3, ph: rnd() * 6, beat: 2.4 + rnd() * 1.4, beatPh: rnd() * 3, tents: 7, tentLen: 2.0,
+        nu: 15, nth: 42, ns: 70, pal: (i * 2 + 1) % PALS.length, palOld: (i * 2 + 1) % PALS.length, base: PEQ_BASE[i], sway: .14 }));
+    }
+  }
+  GRANDE.sc = Math.min(H * .2, W * .19);
+  GRANDE.x = W < 700 ? .66 : .70;
+  GRANDE.y = .08 + 1.1 * GRANDE.sc / H;
+  for (const p of PEQ) p.sc = Math.max(14, Math.min(H * .062, W * .05));
+}
+
+/* ═════════════ mãos ═════════════ */
+const video = $("video");
+const MAOS = { L: null, R: null };
+const maoNova = () => ({ ultNota: 0, on: false, visto: 0, lm: null, tips: [], prev: [], px: 0, py: 0, ab: 1, pin: false, armado: false, pega: null, speed: 0, ultSino: 0, ultOnda: 0 });
+MAOS.L = maoNova(); MAOS.R = maoNova();
+const OSSOS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+const PONTAS = [4, 8, 12, 16, 20];
+let modo = "parado";            // "camera" | "mouse"
+/* MediaPipe entrega coordenadas da imagem; a imagem cobre a tela (corte central) */
+function paraTela(p){
+  const vw = video.videoWidth || 640, vh = video.videoHeight || 480;
+  const va = vw / vh, sa = W / H;
+  let x = p.x, y = p.y;
+  if (sa > va){ const vis = va / sa; y = (y - .5) / vis + .5; }
+  else { const vis = sa / va; x = (x - .5) / vis + .5; }
+  return { x: x * W, y: y * H };
+}
+function onResults(res){
+  if (modo !== "camera") return;
+  const lms = (res && res.multiHandLandmarks) || [];
+  const now = performance.now();
+  const lista = lms.map(lm => lm.map(paraTela));
+  lista.sort((a, b) => a[0].x - b[0].x);
+  if (lista.length === 1){
+    // uma mão: continua sendo a mesma mesmo se cruzar a tela
+    const vivo = s => MAOS[s].on && now - MAOS[s].visto < 350;
+    const s = vivo("L") && !vivo("R") ? "L" : vivo("R") && !vivo("L") ? "R" : (lista[0][8].x < W / 2 ? "L" : "R");
+    atualizaMao(MAOS[s], lista[0], now);
+  } else if (lista.length >= 2){
+    atualizaMao(MAOS.L, lista[0], now); atualizaMao(MAOS.R, lista[1], now);
+  }
+}
+function atualizaMao(m, lm, now){
+  if (!m.on || now - m.visto > 400){ m.prev = []; m.armado = false; m.pin = false; }
+  const palma = Math.hypot(lm[9].x - lm[0].x, lm[9].y - lm[0].y) || 50;
+  const ab = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y) / palma;
+  const rx = (lm[4].x + lm[8].x) / 2, ry = (lm[4].y + lm[8].y) / 2;
+  const dt = Math.max(.012, (now - (m.visto || now - 33)) / 1000);
+  m.prev = m.tips.map(p => ({ x: p.x, y: p.y }));
+  m.tips = PONTAS.map(i => ({ x: lm[i].x, y: lm[i].y }));
+  const sp = m.prev.length ? Math.hypot(m.tips[1].x - m.prev[1].x, m.tips[1].y - m.prev[1].y) / dt : 0;
+  m.speed += (sp - m.speed) * .4;
+  m.lm = lm; m.on = true; m.visto = now;
+  m.px += (rx - m.px) * (m.px ? .6 : 1); m.py += (ry - m.py) * (m.py ? .6 : 1);
+  m.ab += (ab - m.ab) * .8;
+  if (!m.pin){
+    if (m.ab > .5) m.armado = true;
+    if (m.armado && m.ab < .34){ m.pin = true; m.armado = false; belisca(m, now); }
+  } else if (m.ab > .5){ m.pin = false; solta(m, now); }
+  toques(m, now, dt);
+}
+/* mouse: a ponta do cursor é um dedo; apertar o botão é beliscar */
+let mouse = { x: -1e4, y: -1e4, down: false };
+cv.addEventListener("pointermove", e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+cv.addEventListener("pointerdown", e => { mouse.down = true; mouse.x = e.clientX; mouse.y = e.clientY; initAudio(); });
+addEventListener("pointerup", () => { mouse.down = false; });
+function passoMouse(now){
+  if (modo !== "mouse") return;
+  const m = MAOS.R;
+  const dt = Math.max(.012, (now - (m.visto || now - 16)) / 1000);
+  m.prev = m.tips.map(p => ({ x: p.x, y: p.y }));
+  m.tips = [{ x: mouse.x, y: mouse.y }, { x: mouse.x, y: mouse.y }];
+  const sp = m.prev.length ? Math.hypot(mouse.x - m.prev[1].x, mouse.y - m.prev[1].y) / dt : 0;
+  m.speed += (sp - m.speed) * .4;
+  m.on = mouse.x > -1e3; m.visto = now; m.lm = null; m.px = mouse.x; m.py = mouse.y;
+  if (mouse.down && !m.pin){ m.pin = true; belisca(m, now); }
+  else if (!mouse.down && m.pin){ m.pin = false; solta(m, now); }
+  if (m.on) toques(m, now, dt);
+}
+
+/* ═════════════ interação ═════════════ */
+function segCruza(ax, ay, bx, by, cx, cy, dx, dy){
+  const r = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx);
+  if (Math.abs(r) < 1e-9) return false;
+  const s = ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / r;
+  const u = ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / r;
+  return s >= 0 && s <= 1 && u >= 0 && u <= 1;
+}
+function centroSino(j){
+  pose(j, TEMPO); xf(0, BELL_H * .45, 0);
+  return { x: SX, y: SY, rx: j.sc * 1.05, ry: j.sc * .62 };
+}
+function toques(m, now, dt){
+  const g = GRANDE;
+  // tentáculos da grande são cordas: cruzar uma toca
+  if (m.prev.length){
+    const topo = g.y * H, fundo = topo + g.sc * (g.tentLen + .4);
+    for (let f = 0; f < m.tips.length; f++){
+      if (f === 0) continue;                                    // o polegar só ajuda a beliscar
+      const a = m.prev[f], b = m.tips[f];
+      if (!a || Math.hypot(b.x - a.x, b.y - a.y) < 1.5) continue;
+      for (let k = 0; k < g.tents; k++){
+        const L = g.poly[k]; if (!L || L.length < 4) continue;
+        const vb = g.vib[k];
+        if (now - vb.t0 < 260 || now - m.ultNota < 70) continue;   // calmo: sem metralhadora de notas
+        for (let i = 0; i + 3 < L.length; i += 2){
+          if (segCruza(a.x, a.y, b.x, b.y, L[i], L[i + 1], L[i + 2], L[i + 3])){
+            const y = (a.y + b.y) / 2;
+            const altura = clamp(1 - (y - topo) / (fundo - topo));
+            const idx = Math.round(altura * 11);
+            const vel = clamp(.35 + m.speed / 2600, .35, 1);
+            sino(nota(idx, 62), vel, b.x / W);
+            vb.a = vel; vb.t0 = now; m.ultNota = now; stats.tent++;
+            g.glowT = Math.min(1, g.glowT + .08);
+            if (stats.tent % 14 === 0) trocaCor(g);
+            break;
+          }
+        }
+      }
+    }
+  }
+  // sino da grande: acariciar faz o pad crescer e solta ondas de luz
+  const cs = centroSino(g);
+  let dentro = null;
+  for (let f = 1; f < m.tips.length; f++){
+    const p = m.tips[f];
+    if (((p.x - cs.x) / cs.rx) ** 2 + ((p.y - cs.y) / cs.ry) ** 2 < 1){ dentro = p; break; }
+  }
+  if (dentro){
+    const mov = clamp(m.speed / 900);
+    g.carinho = Math.min(1, (g.carinho || 0) + mov * dt * 2.2);
+    if (mov > .08 && now - m.ultOnda > 230){
+      m.ultOnda = now;
+      g.ripples.push({ x: dentro.x, y: dentro.y, t0: now, v: g.sc * 1.6, w: g.sc * .14, life: 1.6, a: .5 + mov * .6 });
+      if (g.ripples.length > 7) g.ripples.shift();
+      g.kick = Math.min(1, g.kick + .12);
+    }
+    if (mov > .12 && now - m.ultSino > 260){
+      m.ultSino = now;
+      const lado = clamp((dentro.x - (cs.x - cs.rx)) / (2 * cs.rx));
+      sino(nota(5 + Math.round(lado * 6), 62), .25 + mov * .3, dentro.x / W);
+    }
+  }
+  // pequenas: passar a mão encosta, com um grave suave
+  for (const p of PEQ){
+    const R = p.sc * 1.5;
+    let toque = false;
+    for (let f = 1; f < m.tips.length; f++){
+      const q = m.tips[f];
+      if (Math.hypot(q.x - p.x * W, q.y - (p.y * H + p.sc * .6)) < R){ toque = true; break; }
+    }
+    p.hover = Math.max(p.hover, toque ? 1 : 0);
+    if (toque && !p.hold && m.speed > 120 && now - (p.ultToque || 0) > 900){
+      p.ultToque = now;
+      grave(p.base, .3, p.x);
+      p.kick = Math.max(p.kick, .35);
+      p.glowT = Math.min(1, p.glowT + .4);
+      // um empurrãozinho para longe da mão
+      const dx = p.x * W - m.tips[1].x, dy = p.y * H - m.tips[1].y, dd = Math.hypot(dx, dy) || 1;
+      p.vx += dx / dd * 45 / W; p.vy += dy / dd * 45 / H;
+    }
+  }
+}
+function belisca(m, now){
+  initAudio();
+  // pega a pequena mais perto da pinça
+  let best = null, bd = 1e9;
+  for (const p of PEQ){
+    const d = Math.hypot(m.px - p.x * W, m.py - (p.y * H + p.sc * .3));
+    if (d < p.sc * 1.8 && d < bd){ bd = d; best = p; }
+  }
+  if (best){
+    m.pega = best; best.hold = 1; best.kick = 1;
+    best.ox = best.x * W - m.px; best.oy = best.y * H - m.py;
+    grave(best.base, .95, best.x);
+    sino(best.base + 24, .25, best.x);
+    trocaCor(best); stats.bel++;
+    best.glowT = 1;
+    soltaBolhas(m.px, m.py, 14, PALS[best.pal][1], .8);
+    return;
+  }
+  // beliscar o sino da grande também canta, com uma onda grande
+  const cs = centroSino(GRANDE);
+  if (((m.px - cs.x) / cs.rx) ** 2 + ((m.py - cs.y) / cs.ry) ** 2 < 1.1){
+    const g = GRANDE;
+    g.ripples.push({ x: m.px, y: m.py, t0: now, v: g.sc * 1.2, w: g.sc * .22, life: 2.2, a: 1 });
+    if (g.ripples.length > 7) g.ripples.shift();
+    g.kick = 1; trocaCor(g); stats.bel++;
+    for (const [i, d] of [[0, 0], [2, 90], [4, 180]]) setTimeout(() => sino(nota(i, 62), .45, m.px / W), d);
+  }
+}
+function solta(m, now){
+  const p = m.pega; m.pega = null;
+  if (!p) return;
+  p.hold = 0;
+  // solta e ela dispara para cima, como um jato
+  p.vy -= 150 / H; p.vx += (rnd() - .5) * 50 / W;
+  p.kick = 1;
+  jato(p.x);
+  sino(p.base + 12, .3, p.x);
+  soltaBolhas(p.x * W, p.y * H + p.sc * 1.2, 22, PALS[p.pal][2], 1);
+}
+
+/* ═════════════ física das pequenas ═════════════ */
+function passoPequenas(t, dt, now){
+  for (const p of PEQ){
+    const base = pulso(p, t);
+    // na contração ela nada um pouco para cima
+    if (base > .9 && !p.hold && !p._nadou){ p.vy -= 22 / H; p._nadou = true; }
+    if (base < .5) p._nadou = false;
+    const mao = MAOS.L.pega === p ? MAOS.L : MAOS.R.pega === p ? MAOS.R : null;
+    if (mao){
+      // presa na pinça: segue a mão, apertadinha
+      p.x += ((mao.px + p.ox * .4) / W - p.x) * .35;
+      p.y += ((mao.py + p.oy * .4) / H - p.y) * .35;
+      p.vx = p.vy = 0;
+    } else {
+      p.vy += 9 / H * dt;                     // afunda bem devagar
+      p.vx *= Math.exp(-.9 * dt); p.vy *= Math.exp(-.9 * dt);
+      p.x += p.vx * dt * 1.0; p.y += p.vy * dt;
+      // paredes macias: a esquerda é delas
+      const xmin = .05, xmax = W < 700 ? .36 : .42, ymin = .12, ymax = .80;
+      if (p.x < xmin) p.vx += (xmin - p.x) * 7 * dt; if (p.x > xmax) p.vx -= (p.x - xmax) * 7 * dt;
+      if (p.y < ymin) p.vy += (ymin - p.y) * 8 * dt; if (p.y > ymax) p.vy -= (p.y - ymax) * 8 * dt;
+      for (const q of PEQ){
+        if (q === p) continue;
+        const dx = (p.x - q.x) * W, dy = (p.y - q.y) * H, d = Math.hypot(dx, dy) || 1;
+        const lim = p.sc * 3.2;
+        if (d < lim){ p.vx += dx / d * (lim - d) / lim * 30 / W * dt; p.vy += dy / d * (lim - d) / lim * 30 / H * dt; }
+      }
+    }
+    p.kick *= Math.exp(-dt * 2.6);
+    p.c = clamp(base * .75 + p.kick * .9 + (p.hold ? .85 : 0), 0, 1.15);
+    p.cR = clamp(pulso(p, t - RIM_LAG) * .75 + p.kick * .8 + (p.hold ? .8 : 0), 0, 1.15);
+    p.tilt = clamp(-p.vx * W / 300, -.5, .5);
+    p.hover *= Math.exp(-dt * 3);
+    p.glowT = Math.max(p.glowT * Math.exp(-dt * 1.4), p.hover * .5);
+    if (p.wave < 3) p.wave += dt * 1.5;
+  }
+}
+
+/* ═════════════ desenho da mão em letras ═════════════ */
+function desenhaMaos(now){
+  for (const s of ["L", "R"]){
+    const m = MAOS[s];
+    if (!m.on || now - m.visto > 250) continue;
+    if (m.lm){
+      for (const [a, b] of OSSOS){
+        const A = m.lm[a], B = m.lm[b];
+        const n = Math.max(2, Math.ceil(Math.hypot(B.x - A.x, B.y - A.y) / cw));
+        for (let i = 0; i <= n; i++){
+          const u = i / n;
+          put(A.x + (B.x - A.x) * u, A.y + (B.y - A.y) * u, 6, 46, 95, 140, 190);
+        }
+      }
+      for (let i = 0; i < 21; i++) put(m.lm[i].x, m.lm[i].y, 6.5, 43, 110, 150, 200);
+      for (const p of m.tips) put(p.x, p.y, 6.6, 111, 200, 225, 255);
+    } else {
+      put(m.px, m.py, 6.6, 43, 200, 225, 255);
+    }
+    // a pinça: um anel que fecha
+    const r = m.pin ? 6 : clamp((m.ab - .34) / .6) * 26 + 6;
+    const N = 14;
+    for (let i = 0; i < N; i++){
+      const a = i / N * TAU;
+      put(m.px + Math.cos(a) * r, m.py + Math.sin(a) * r * .9, 6.4, m.pin ? 64 : 46, m.pin ? 255 : 120, m.pin ? 210 : 170, m.pin ? 240 : 220);
+    }
+  }
+}
+
+/* ═════════════ laço ═════════════ */
+let TEMPO = 0, ultimo = performance.now(), quadro = 0;
+function passoGrande(t, dt){
+  const g = GRANDE;
+  g.kick *= Math.exp(-dt * 1.8);
+  g.carinho = (g.carinho || 0) * Math.exp(-dt * .9);
+  g.c = clamp(pulso(g, t) + g.kick * .45, 0, 1.2);
+  g.cR = clamp(pulso(g, t - RIM_LAG) + g.kick * .4, 0, 1.2);
+  g.glowT = Math.max(g.glowT * Math.exp(-dt * .8), g.carinho * .6);
+  if (g.wave < 3) g.wave += dt * 1.1;
+  const now = performance.now();
+  g.ripples = g.ripples.filter(r => (now - r.t0) / 1000 < r.life);
+  if (AC){
+    const tt = AC.currentTime;
+    padG.gain.setTargetAtTime(g.carinho * .55, tt, .25);
+    padF.frequency.setTargetAtTime(500 + g.carinho * 2200, tt, .3);
+    marG.gain.setTargetAtTime(marOn ? .05 + .05 * (1 - g.c) : 0, tt, .4);
+  }
+}
+function dedosAtivos(now){
+  const out = [];
+  for (const s of ["L", "R"]){
+    const m = MAOS[s];
+    if (m.on && now - m.visto < 250) for (let f = 1; f < m.tips.length; f++) out.push(m.tips[f]);
+  }
+  return out;
+}
+function cena(t, dt, now){
+  zb.fill(-Infinity); chb.fill(0);
+  mar(t);
+  passoPequenas(t, dt, now);
+  passoGrande(t, dt);
+  const dedos = dedosAtivos(now);
+  for (const p of PEQ) desenhaMedusa(p, t, now, dedos);
+  desenhaMedusa(GRANDE, t, now, dedos);
+  passoBolhas(dt);
+  desenhaMaos(now);
+}
+function pinta(){
+  gctx.clearRect(0, 0, W, H);
+  let letras = 0;
+  for (let y = 0, i = 0; y < rows; y++) for (let x = 0; x < cols; x++, i++){
+    const code = chb[i]; if (!code) continue;
+    letras++;
+    gctx.fillStyle = "rgb(" + cr[i] + "," + cg[i] + "," + cb[i] + ")";
+    gctx.fillText(CH[code], x * cw, y * lh);
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = "#04060a"; ctx.fillRect(0, 0, cv.width, cv.height);
+  if (BLOOM){
+    wctx.clearRect(0, 0, glow.width, glow.height);
+    wctx.drawImage(grid, 0, 0, glow.width, glow.height);
+    ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = .75; ctx.filter = "blur(" + (3 * DPR) + "px)";
+    ctx.drawImage(glow, 0, 0, cv.width, cv.height); ctx.restore();
+  }
+  ctx.drawImage(grid, 0, 0);
+  return letras;
+}
+function tick(now){
+  const dt = Math.min(.1, (now - ultimo) / 1000); ultimo = now;
+  TEMPO += dt; quadro++;
+  passoMouse(now);
+  for (const s of ["L", "R"]){
+    const m = MAOS[s];
+    if (m.on && now - m.visto > 300){ if (m.pin){ m.pin = false; solta(m, now); } if (now - m.visto > 500) m.on = false; }
+  }
+  cena(TEMPO, dt, now);
+  const letras = pinta();
+  if (quadro % 6 === 0){
+    $("hNotas").textContent = stats.notas; $("hTent").textContent = stats.tent;
+    $("hBel").textContent = stats.bel; $("hCores").textContent = stats.cores;
+    $("hLetras").textContent = letras.toLocaleString("en-US");
+  }
+  requestAnimationFrame(tick);
+}
+
+/* ═════════════ câmera e MediaPipe ═════════════ */
+const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240";
+let hands = null, enviando = false, camOn = false;
+function carrega(src, ms){
+  return new Promise(res => {
+    const s = document.createElement("script");
+    const to = setTimeout(() => res(false), ms);
+    s.onload = () => { clearTimeout(to); res(true); };
+    s.onerror = () => { clearTimeout(to); res(false); };
+    s.src = src; document.head.appendChild(s);
+  });
+}
+async function bomba(){
+  if (!camOn) return;
+  if (!enviando && video.readyState >= 2 && hands){
+    enviando = true;
+    const to = setTimeout(() => { enviando = false; }, 1600);
+    try { await hands.send({ image: video }); } catch(e){}
+    clearTimeout(to); enviando = false;
+  }
+  requestAnimationFrame(bomba);
+}
+function estado(txt){ $("state").textContent = "● " + txt; }
+async function ligaCamera(){
+  initAudio();
+  estado("opening the camera…");
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" }, audio: false });
+    video.srcObject = stream; await video.play();
+    $("intro").style.display = "none";
+    estado("loading hand tracking…");
+    if (!window.Hands){ const ok = await carrega(MP + "/hands.js", 15000); if (!ok || !window.Hands) throw new Error("mediapipe"); }
+    hands = new window.Hands({ locateFile: f => MP + "/" + f });
+    hands.setOptions({ maxNumHands: 2, modelComplexity: 0, selfieMode: true, minDetectionConfidence: .55, minTrackingConfidence: .45 });
+    hands.onResults(onResults);
+    await hands.initialize();
+    camOn = true; modo = "camera"; estado("camera"); $("bCam").classList.add("on"); $("bCam").textContent = "camera";
+    bomba();
+  } catch(err){
+    const e = $("err"); e.style.display = "block";
+    e.textContent = err && err.message === "mediapipe"
+      ? "Hand tracking didn't load (no internet?). You can still play with the mouse."
+      : "The camera didn't open (" + (err && err.name || "error") + "). Check the browser permission — or download the file and open it in Chrome. You can still play with the mouse.";
+    $("intro").style.display = "flex";
+    usaMouse(false);
+  }
+}
+function usaMouse(fecha){
+  initAudio();
+  modo = "mouse"; estado("mouse"); $("bCam").classList.remove("on"); $("bCam").textContent = "use camera";
+  if (fecha !== false) $("intro").style.display = "none";
+}
+$("bStart").onclick = ligaCamera;
+$("bMouse").onclick = () => usaMouse(true);
+$("bCam").onclick = () => { if (modo === "camera"){ camOn = false; usaMouse(true); } else ligaCamera(); };
+$("bMar").onclick = () => { marOn = !marOn; $("bMar").classList.toggle("on", marOn); $("bMar").textContent = marOn ? "sea on" : "sea off"; };
+addEventListener("resize", resize);
+resize();
+requestAnimationFrame(tick);
+window.__medusa = { setModo: m => { modo = m; }, MAOS, PEQ, get GRANDE(){ return GRANDE; }, onResults, stats, BOLHAS, usaMouse, mouse, get modo(){ return modo; } };
+})();
+</script>
+</body>
+</html>

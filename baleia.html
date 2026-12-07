@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Playable Whale</title>
+<style>html,body{margin:0;height:100%;background:#04060a}</style>
+</head>
+<body>
+<script src="motor.js"></script>
+<script>
+(() => {
+"use strict";
+const { TAU, PI, clamp, smooth, rnd, P, N, put, xf, xfn, nota } = MAR;
+MAR.reverbSeg = 7.5;                     // a baleia pede um mar mais fundo
+MAR.correnteX = -.0025; MAR.correnteY = -.0015;
+const stats = Object.assign(MAR.stats, { canto: 0, sopros: 0, respostas: 0, golfinhos: 0 });
+
+/* ═════════════ a jubarte ═════════════
+   Corpo longo que ondula de cima para baixo, nadadeiras peitorais
+   enormes e claras, cauda larga. Ela canta sozinha; a mão sobre o
+   corpo vira a voz dela. */
+const B = { x: .5, y: .46, sc: 100, yaw: -.32, roll: 0, cam: .3, espelho: true, margem: .35, periodo: 1.7, dX: 0, dY: 0, ondas: [], alegria: 0, olhar: null, rolar: 0 };
+const NSP = 120, NPS = 38;
+const spX = new Float32Array(NSP), spY = new Float32Array(NSP), spR = new Float32Array(NSP), spYm = new Float32Array(NSP);
+function layout(W, H){
+  B.sc = Math.max(34, Math.min(W * .6 / 4.7, H * .22));
+  B.y = .5;
+  // quanto da tela ela ocupa para sumir inteira antes de voltar do outro lado
+  // volta na tela sem buraco: o que sai por um lado já está entrando pelo outro
+  B.margem = 0; B.periodo = 1;
+}
+MAR.aoRedimensionar(layout);
+function raio(s){
+  if (s < .3) return .54 * Math.sqrt(Math.sin(PI / 2 * clamp(s / .3, .02, 1)));
+  return .54 * (1 - Math.pow((s - .3) / .7, 1.6) * .88);
+}
+const ONDA = 1.05;
+function espinha(s, t){
+  return .17 * Math.pow(s, 2.2) * Math.sin(ONDA * t - 4.2 * s) + .045 * Math.sin(ONDA * t + .6) * (1 - s);
+}
+const hS = new Float32Array(NSP * NPS);
+for (let i = 0; i < hS.length; i++) hS[i] = rnd();
+const DORSO = [74, 112, 170], VENTRE = [214, 226, 240], LUZ = [90, 235, 255];
+let cr, cg, cb;
+function poseB(){ MAR.pose(B); }
+function desenhaCorpo(t, now){
+  poseB();
+  const temOnda = B.ondas.length > 0;
+  for (let i = 0; i < NSP; i++){
+    const s = i / (NSP - 1);
+    const X = -2 + 4 * s, Y = espinha(s, t), r = raio(s);
+    const dr = (raio(Math.min(1, s + .01)) - raio(Math.max(0, s - .01))) / .02;
+    const dY = (espinha(Math.min(1, s + .01), t) - espinha(Math.max(0, s - .01), t)) / .02;
+    xf(X, Y, 0); spX[i] = P[0]; spY[i] = P[1]; spR[i] = r * B.sc; spYm[i] = Y;
+    for (let j = 0; j < NPS; j++){
+      const ps = (j + (i % 2) * .5) / NPS * TAU;
+      const sn = Math.sin(ps), cs = Math.cos(ps);
+      const ry = r * (1 - .14 * (1 - s)) * (sn < 0 && s < .55 ? 1.08 : 1), rz = r * .86;
+      const px = X, py = Y + ry * sn, pz = rz * cs;
+      xf(px, py, pz);
+      const sx = P[0], sy = P[1], sz = P[2];
+      let nx = -dr / 4 - dY * sn * .2, ny = sn / Math.max(.05, ry / r), nz = cs / .86;
+      const il = 1 / Math.hypot(nx, ny, nz); xfn(nx * il, ny * il, nz * il);
+      let shade = MAR.luz();
+      const luz = temOnda ? MAR.luzOnda(B.ondas, sx, sy, now) : 0;
+      shade = clamp(shade + luz * .4);
+      // costas escuras, barriga clara (com as pregas da garganta)
+      const v = smooth((-sn - .05) / .45);
+      cr = DORSO[0] + (VENTRE[0] - DORSO[0]) * v; cg = DORSO[1] + (VENTRE[1] - DORSO[1]) * v; cb = DORSO[2] + (VENTRE[2] - DORSO[2]) * v;
+      let code = MAR.rampa(shade, (hS[i * NPS + j] - .5) * 4);
+      if (s > .04 && s < .46 && sn < -.32){                         // pregas ventrais
+        const prega = Math.cos(ps * 28) > .2;
+        code = prega ? 61 : 45;
+        if (!prega){ cr *= .7; cg *= .7; cb *= .75; }
+      }
+      if (s > .03 && s < .2 && sn > .55 && hS[i * NPS + j] > .82) code = 111;   // tubérculos da cabeça
+      const lit = .46 + 1.0 * shade;
+      let rr = cr * lit, gg = cg * lit, bb = cb * lit;
+      if (luz > 0){ rr += (LUZ[0] - rr) * luz * .7; gg += (LUZ[1] - gg) * luz * .7; bb += (LUZ[2] - bb) * luz * .7; }
+      put(sx, sy, sz, code, rr, gg, bb);
+    }
+  }
+  // boca: uma linha que sobe do focinho
+  for (let i = 0; i < 40; i++){
+    const s = .01 + i / 40 * .24;
+    const X = -2 + 4 * s, Y = espinha(s, t), r = raio(s);
+    const ps = -.32 + s * .5;
+    xf(X, Y + r * .92 * Math.sin(ps), r * .86 * Math.cos(ps) + .01);
+    put(P[0], P[1], P[2] + .04, 95, 25, 35, 55);
+  }
+  desenhaOlho(t, now);
+}
+function desenhaOlho(t, now){
+  const s = .245, X = -2 + 4 * s, Y = espinha(s, t), r = raio(s);
+  const ps = -.12;
+  poseB();
+  xf(X, Y + r * Math.sin(ps), r * .86 * Math.cos(ps) + .02);
+  let x = P[0], y = P[1];
+  const alvo = B.olhar;
+  let ox = 0, oy = 0;
+  if (alvo){ const dx = alvo.x - x, dy = alvo.y - y, d = Math.hypot(dx, dy) || 1; ox = dx / d * 2.5; oy = dy / d * 2; }
+  const cw = MAR.cw;
+  put(x - cw, y, 9, 40, 150, 170, 200); put(x + cw, y, 9, 41, 150, 170, 200);
+  put(x + ox, y + oy, 9.2, 64, 20, 26, 40);
+  put(x + ox - 1, y + oy - MAR.lh * .35, 9.3, 39, 255, 255, 255);
+}
+/* nadadeiras peitorais: longas, claras, com a borda de calombos */
+function desenhaPeitoral(t, lado){
+  poseB();
+  const s0 = .28, X0 = -2 + 4 * s0, Y0 = espinha(s0, t), r0 = raio(s0);
+  const rootY = Y0 - r0 * .45, rootZ = lado * r0 * .7;
+  const bate = .25 * Math.sin(ONDA * t * .9 + (lado > 0 ? 0 : .5)) + B.alegria * .25 * Math.sin(t * 5);
+  // direção do comprimento: para baixo, para trás e para fora
+  let dx = .78, dy = -.58 + bate * .5, dz = .42 * lado;
+  const il = 1 / Math.hypot(dx, dy, dz); dx *= il; dy *= il; dz *= il;
+  const Lf = 1.5, NU = 46, NV = 9;
+  // corda: para trás (x), um pouco virada
+  const cx = .96, cy = .2, cz = -.18 * lado;
+  // normal da lâmina
+  let nx = dy * cz - dz * cy, ny = dz * cx - dx * cz, nz = dx * cy - dy * cx;
+  const nl = 1 / Math.hypot(nx, ny, nz); nx *= nl * lado; ny *= nl * lado; nz *= nl * lado;
+  for (let a = 0; a < NU; a++){
+    const u = a / (NU - 1);
+    const corda = .26 * (1 - u * .75) * (1 - smooth((u - .9) / .1) * .5);
+    const curva = .12 * Math.sin(u * PI) ;
+    for (let b = 0; b < NV; b++){
+      const v = b / (NV - 1);
+      const px = X0 + dx * u * Lf + cx * (v - .15) * corda + curva * .3;
+      const py = rootY + dy * u * Lf + cy * (v - .15) * corda;
+      const pz = rootZ + dz * u * Lf + cz * (v - .15) * corda;
+      xf(px, py, pz);
+      xfn(nx, ny, nz);
+      const sh = MAR.luz();
+      const claro = .55 + .45 * Math.abs(N[2]);
+      const lit = .3 + .7 * sh;
+      let code = MAR.rampa(sh * .8 + .1, ((a * 3 + b * 7) % 5) * .4 - .8);
+      if (b === 0 && a % 3 === 0) code = 111;                     // calombos na borda
+      put(P[0], P[1], P[2], code, 190 * lit * claro, 204 * lit * claro, 222 * lit * claro);
+    }
+  }
+}
+/* nadadeira dorsal pequena */
+function desenhaDorsal(t){
+  poseB();
+  for (let a = 0; a < 18; a++){
+    const u = a / 17;
+    const s = .64 + u * .1, X = -2 + 4 * s, Y = espinha(s, t), r = raio(s);
+    const h = .17 * Math.sin(PI * Math.pow(u, .7)) * (1 - u * .3);
+    for (let b = 0; b < 6; b++){
+      const v = b / 5;
+      xf(X + v * h * .4, Y + r * .97 + h * v, 0);
+      put(P[0], P[1], P[2] + .02, MAR.rampa(.45 + v * .2), 70, 98, 140);
+    }
+  }
+}
+/* cauda: larga, horizontal, segue a ondulação */
+function desenhaCauda(t){
+  poseB();
+  const sT = 1, X = -2 + 4 * sT, Y = espinha(sT, t);
+  const inc = Math.atan2(espinha(1, t) - espinha(.97, t), .12);      // a cauda acompanha a curva
+  const ci = Math.cos(inc), si = Math.sin(inc);
+  for (const lado of [-1, 1]){
+    for (let a = 0; a < 34; a++){
+      const u = a / 33;
+      const corda = .42 * (1 - u * u) + .05;
+      for (let b = 0; b < 8; b++){
+        const v = b / 7;
+        const serr = b === 7 ? .02 * Math.sin(u * 40) : 0;
+        const back = .22 * Math.pow(u, 1.3) + v * corda - .08 + serr - (u < .08 ? .05 * (1 - u / .08) * v : 0);
+        const lx = back * ci, ly = back * si + .03 * Math.sin(u * PI);
+        xf(X + lx, Y + ly, lado * u * .98);
+        xfn(-si * .3, ci, 0);
+        const sh = MAR.luz();
+        const baixo = N[1] < 0;
+        const lit = .48 + .9 * sh;
+        const mancha = baixo && ((a * 5 + b * 3) % 7) < 3;
+        const c = mancha ? [220, 228, 236] : [58, 84, 126];
+        put(P[0], P[1], P[2], MAR.rampa(.3 + sh * .6, ((a + b) % 3) - 1), c[0] * lit, c[1] * lit, c[2] * lit);
+      }
+    }
+  }
+}
+
+/* ═════════════ a voz da baleia ═════════════ */
+function novaVoz(){
+  const AC = MAR.AC;
+  const o1 = AC.createOscillator(); o1.type = "sawtooth";
+  const o2 = AC.createOscillator(); o2.type = "sine";
+  const bp = AC.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 4.5;
+  const lp = AC.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1500;
+  const g1 = AC.createGain(); g1.gain.value = .35;
+  const g2 = AC.createGain(); g2.gain.value = .7;
+  const g = AC.createGain(); g.gain.value = 0;
+  const lfo = AC.createOscillator(); lfo.frequency.value = 4.6;
+  const lfoG = AC.createGain(); lfoG.gain.value = 6;
+  lfo.connect(lfoG); lfoG.connect(o1.detune); lfoG.connect(o2.detune);
+  o1.connect(bp); bp.connect(g1); g1.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(g); g.connect(MAR.bus);
+  o1.start(); o2.start(); lfo.start();
+  const v = {
+    altura(m, glide = .09){ const f = MAR.hz(m), tt = AC.currentTime; o1.frequency.setTargetAtTime(f, tt, glide); o2.frequency.setTargetAtTime(f, tt, glide); bp.frequency.setTargetAtTime(f * 2.4, tt, glide); },
+    volume(x, tc = .12){ g.gain.setTargetAtTime(x, AC.currentTime, tc); },
+    vibrato(x){ lfoG.gain.setTargetAtTime(x, AC.currentTime, .3); },
+    brilho(x){ lp.frequency.setTargetAtTime(600 + x * 2600, AC.currentTime, .2); },
+  };
+  return v;
+}
+let vozMao = null, vozCanto = null, pad = null, marOn = true;
+MAR.aoLigarSom(() => {
+  vozMao = novaVoz(); vozCanto = novaVoz();
+  pad = MAR.pad([38, 45, 52], "sine", 420);
+  pad.g.gain.value = 0;
+});
+/* frase da baleia: lista de [de, para, duração] em graus da escala */
+let cantando = false, ultimoToque = -1e9;
+const GRAVE = 45;                                    // Lá2
+function canta(frase, x, cb){
+  if (!vozCanto || cantando) return;
+  cantando = true;
+  let k = 0;
+  const unidade = () => {
+    if (k >= frase.length){ vozCanto.volume(0, .5); cantando = false; if (cb) cb(); return; }
+    const [de, para, dur] = frase[k++];
+    vozCanto.altura(de, .02); vozCanto.vibrato(4);
+    vozCanto.volume(.16, .18); vozCanto.brilho(.3);
+    setTimeout(() => { vozCanto.altura(para, dur * .35); vozCanto.vibrato(14); vozCanto.brilho(.55); }, dur * 250);
+    setTimeout(() => vozCanto.volume(0, .25), dur * 820);
+    setTimeout(unidade, dur * 1000 + 260 + rnd() * 420);
+    stats.canto++;
+    B.alegria = Math.min(1, B.alegria + .3);
+  };
+  unidade();
+}
+function fraseSozinha(){
+  const n = 3 + Math.floor(rnd() * 3), f = [];
+  for (let i = 0; i < n; i++){
+    const a = Math.floor(rnd() * 9), up = rnd() < .55;
+    const de = nota(a, GRAVE), para = nota(a + (up ? 2 + Math.floor(rnd() * 4) : -2 - Math.floor(rnd() * 3)), GRAVE);
+    f.push([de, para, 1.0 + rnd() * 1.3]);
+  }
+  return f;
+}
+let proximoCanto = 4000;
+
+/* ═════════════ toques ═════════════ */
+const memoria = [];
+let notaMao = -1, ultimaOnda = 0;
+function dentroDoCorpo(q){
+  let best = 1e9, bi = -1;
+  for (let i = 2; i < NSP; i += 2){
+    const d = Math.hypot(q.x - spX[i], q.y - spY[i]) / Math.max(8, spR[i] * 1.1);
+    if (d < best){ best = d; bi = i; }
+  }
+  return best < 1 ? bi : -1;
+}
+function aoTocar(m, now, dt){
+  golfinhos.toque(m, now);
+  let q = null, idx = -1;
+  for (let f = 1; f < m.tips.length; f++){ const i = dentroDoCorpo(m.tips[f]); if (i >= 0){ q = m.tips[f]; idx = i; break; } }
+  B.olhar = { x: m.px, y: m.py };
+  if (!q) return;
+  ultimoToque = now;
+  // a mão vira a voz: alto = agudo, baixo = grave (afinado na escala)
+  const topo = spY[idx] - spR[idx], fundo = spY[idx] + spR[idx];
+  const alt = clamp(1 - (q.y - topo) / Math.max(10, fundo - topo));
+  const grau = Math.round(alt * 9);
+  const md = nota(grau, GRAVE + 5);
+  if (vozMao){
+    if (md !== notaMao){
+      notaMao = md; vozMao.altura(md, .07);
+      if (!memoria.length || memoria[memoria.length - 1] !== md){ memoria.push(md); if (memoria.length > 6) memoria.shift(); }
+    }
+    vozMao.volume(.2, .1);
+    vozMao.brilho(clamp(idx / NSP));
+    vozMao.vibrato(6 + clamp(m.speed / 800) * 18);
+  }
+  if (now - ultimaOnda > 170){
+    ultimaOnda = now;
+    B.ondas.push({ x: q.x, y: q.y, t0: now, v: B.sc * 1.4, w: B.sc * .12, life: 1.8, a: .5 + clamp(m.speed / 1200) * .5 });
+    if (B.ondas.length > 9) B.ondas.shift();
+  }
+  B.alegria = Math.min(1, B.alegria + dt * .8);
+  B.rolar += ((q.y < spY[idx] ? -.06 : .06) - B.rolar) * .05;
+}
+function sopra(){
+  stats.sopros++;
+  poseB();
+  const s = .17, X = -2 + 4 * s, Y = espinha(s, MAR.t), r = raio(s);
+  xf(X, Y + r * .98, 0);
+  for (let i = 0; i < 90; i++)
+    MAR.soltaBolhas(P[0] + (rnd() - .5) * 10, P[1], 1, [215, 235, 255], 2.2 + rnd() * 1.8,
+      { ang: -PI / 2, abre: .7, chars: "*'.:.", vida: 1.3, sobe: -60, arrasto: 1.4, z: 8 });
+  MAR.sopro(.45, 1.7, 500, 2600, .09, .7);
+  setTimeout(() => canta([[nota(2, GRAVE), nota(6, GRAVE), 1.2]], .5), 400);
+}
+function aoBeliscar(m, now){
+  MAR.initAudio();
+  if (golfinhos.belisca(m, now)) return;
+  for (let f = 0; f < m.tips.length; f++){
+    const q = m.tips[f] || { x: m.px, y: m.py };
+    if (dentroDoCorpo(q) >= 0 || dentroDoCorpo({ x: m.px, y: m.py }) >= 0){ sopra(); return; }
+  }
+}
+function aoSoltar(m, now){ golfinhos.solta(m, now); }
+function aoFechar(m, now){
+  // mão fechada rápida: a baleia bate a cauda
+  MAR.initAudio();
+  poseB(); xf(2.1, espinha(1, MAR.t), 0);
+  MAR.soltaBolhas(P[0], P[1], 60, [150, 200, 240], 2.4, { vida: 1.8 });
+  MAR.grave(33, .9, .7); MAR.sopro(.7, .9, 200, 700, .08, 1);
+  B.alegria = 1;
+}
+
+
+/* ═════════════ golfinhos: nadam junto, em cima e embaixo da baleia ═════════════
+   Assobios e cliques. Passe a mão e eles assobiam; belisque para segurar
+   (eles ficam se sacudindo e clicando); solte e eles dão um salto para a frente
+   e voltam para o lado dela. */
+const GOLF_NOTAS = [74, 76, 78, 81, 83];               // Ré5 Mi5 Fá#5 Lá5 Si5
+const GOLF_POS = [[.12, -.27], [-.14, -.31], [-.30, -.24], [.20, .27], [-.06, .30]];
+const VEL = .014;                                     // devagar: ~70 s para atravessar a tela
+const daVolta = x => (((x + B.margem) % B.periodo) + B.periodo) % B.periodo - B.margem;
+const golfinhos = MAR.criaPequenos({
+  n: 5, notas: GOLF_NOTAS, forcaJato: 260, mola: 2.0,
+  tamanho: (W, H) => Math.max(16, Math.min(H * .085, W * .066)),
+  raioToque: 1.6, raioPega: 2.6,
+  novo: i => ({ dx: GOLF_POS[i][0], dy: GOLF_POS[i][1], dir: 1, rabo: rnd() * 6 }),
+  alvo: (p, t) => ({ x: daVolta(B.x + p.dx + .025 * Math.sin(t * .5 + p.ph)), y: B.y + p.dy + .04 * Math.sin(t * 1.5 + p.ph) }),
+  get periodo(){ return B.periodo; },
+  direcaoJato: () => -.35 + (rnd() - .5) * .3,
+  aoEncostar(p){ MAR.assobio(p.base, .55, p.x, 2, .3); MAR.cliques(3, p.x); },
+  aoPegar(p){ MAR.cliques(9, p.x); MAR.assobio(p.base, .7, p.x, 7, .55); stats.golfinhos++; },
+  aoSoltar(p){
+    MAR.assobio(p.base + 2, .8, p.x, 9, .6);
+    setTimeout(() => MAR.sino(p.base + 12, .25, p.x), 220);
+    MAR.soltaBolhas(p.x * MAR.W, p.y * MAR.H, 22, [200, 225, 255], 1.1);
+  },
+  passo(p, t, dt){
+    const vx = p.vx * MAR.W;
+    if (vx > 20) p.dir = 1; else if (vx < -20) p.dir = -1;    // vira com folga, sem tremer
+    p.rabo += dt * (4.5 + Math.min(10, Math.abs(vx) * .05) + (p.hold ? 14 : 0) + p.kick * 8);
+  },
+  desenha: desenhaGolfinho,
+});
+function golfH(u){
+  if (u < .09) return .045 + .45 * u;                                       // bico
+  return .29 * Math.pow(Math.sin(PI * clamp((u - .02) / 1.0, 0, 1)), .75) * (1 - .55 * u) + .045 + (u < .22 ? .03 * Math.sin(PI * (u - .09) / .13) : 0);
+}
+function desenhaGolfinho(p, t, now, dedos){
+  const fl = clamp(p.glowT);
+  const vy = p.vy * MAR.H;
+  MAR.pose({ x: p.x, y: p.y, sc: p.sc, yaw: .32, roll: p.hold ? .3 * Math.sin(t * 13) : clamp(-vy / 260, -.5, .5), cam: .2, espelho: p.dir > 0 });
+  const onda = Math.sin(p.rabo);
+  const NU = 30, NT = 22;
+  const espY = u => .07 * u * u * onda;                                      // o corpo bate de cima para baixo
+  for (let i = 0; i < NU; i++){
+    const u = (i + .5) / NU, x = -.78 + 1.45 * u, h = golfH(u), w = h * .78, yc = espY(u);
+    for (let j = 0; j < NT; j++){
+      const ps = (j + (i % 2) * .5) / NT * TAU, sn = Math.sin(ps), cs = Math.cos(ps);
+      xf(x, yc + h * sn, w * cs);
+      const sx = P[0], sy = P[1], sz = P[2];
+      let nx = u < .12 ? -(.12 - u) * 5 : 0, ny = sn, nz = cs;
+      const il = 1 / Math.hypot(nx, ny, nz); xfn(nx * il, ny * il, nz * il);
+      const sh = MAR.luz();
+      const v = smooth((-sn + .15) / .5);                                    // costas escuras, barriga clara
+      const c0 = [96, 124, 166], c1 = [226, 233, 244];
+      const lit = .46 + .9 * sh + fl * .3;
+      put(sx, sy, sz, MAR.rampa(sh, ((i + j * 3) % 5) * .5 - 1),
+        (c0[0] + (c1[0] - c0[0]) * v) * lit, (c0[1] + (c1[1] - c0[1]) * v) * lit, (c0[2] + (c1[2] - c0[2]) * v) * lit);
+    }
+  }
+  // nadadeira dorsal curva para trás
+  for (let a = 0; a < 12; a++){
+    const v = a / 11, u = .44 + v * .16, x = -.78 + 1.45 * u, h = golfH(u);
+    const alt = .3 * Math.sin(PI * Math.pow(v, .55)) * (1 - v * .25);
+    for (let b = 1; b <= 4; b++){
+      const k = b / 4;
+      xf(x + k * alt * .55, espY(u) + h + alt * k, 0);
+      put(P[0], P[1], P[2] + .01, MAR.rampa(.4 + k * .2), 110 * (.8 + fl * .3), 138 * (.8 + fl * .3), 180 * (.8 + fl * .3));
+    }
+  }
+  // nadadeiras peitorais pequenas
+  for (const lado of [-1, 1]){
+    for (let a = 0; a < 8; a++){
+      const v = a / 7, u = .3, x = -.78 + 1.45 * u + v * .2, h = golfH(u);
+      xf(x, espY(u) - h * .55 - v * .16, lado * (h * .7 + v * .1));
+      put(P[0], P[1], P[2] + .01, MAR.rampa(.5), 140, 160, 195);
+    }
+  }
+  // cauda horizontal
+  const yT = espY(1), inc = onda * .5;
+  for (const lado of [-1, 1]) for (let a = 0; a < 12; a++){
+    const v = a / 11;
+    for (let b = 0; b < 5; b++){
+      const back = .05 + .15 * v + b * .04 * (1 - v * .6);
+      xf(.67 + back * Math.cos(inc), yT + back * Math.sin(inc), lado * v * .36);
+      xfn(-Math.sin(inc), Math.cos(inc), 0);
+      const sh = MAR.luz();
+      put(P[0], P[1], P[2], MAR.rampa(.3 + sh * .5), 110 * (.5 + sh), 138 * (.5 + sh), 180 * (.5 + sh));
+    }
+  }
+  // olho e sorriso
+  xf(-.6, espY(.15) + .02, golfH(.17) * .7);
+  if (P[2] > -.4){ put(P[0], P[1], P[2] + .08, 111, 20, 26, 40); put(P[0] - 1, P[1] - MAR.lh * .3, P[2] + .09, 39, 255, 255, 255); }
+  for (let k = 0; k < 6; k++){
+    const u = .03 + k * .025;
+    xf(-.78 + 1.45 * u, espY(u) - golfH(u) * .25, golfH(u) * .78);
+    put(P[0], P[1], P[2] + .05, 95, 40, 52, 74);
+  }
+}
+
+function desenhaBaleia(t, now){
+  desenhaPeitoral(t, -1);
+  desenhaCauda(t);
+  desenhaCorpo(t, now);
+  desenhaDorsal(t);
+  desenhaPeitoral(t, 1);
+}
+/* ═════════════ cena ═════════════ */
+function cena(t, dt, now){
+  B.ondas = B.ondas.filter(r => (now - r.t0) / 1000 < r.life);
+  B.alegria *= Math.exp(-dt * .5);
+  B.rolar *= Math.exp(-dt * .6);
+  // ela atravessa a tela devagar; ao sair por um lado, volta pelo outro
+  B.x = daVolta(t * VEL + .3); B.dX = 0; B.dY = .05 * Math.sin(t * .17);
+  B.roll = .05 * Math.sin(ONDA * t + .3) + B.rolar;
+  // sem toque, a mão solta a voz e a baleia responde
+  if (vozMao && now - ultimoToque > 140){ vozMao.volume(0, .25); notaMao = -1; }
+  if (now - ultimoToque > 1300 && memoria.length >= 3 && !cantando){
+    const resp = memoria.splice(0).map((md, i, a) => [md - 12, (a[i + 1] || md) - 12, 1.1]);
+    stats.respostas++;
+    canta(resp, .5);
+    proximoCanto = now + 12000;
+  } else if (now > proximoCanto && now - ultimoToque > 5000 && !cantando){
+    canta(fraseSozinha(), .5);
+    proximoCanto = now + 11000 + rnd() * 8000;
+  }
+  if (pad && MAR.AC) pad.g.gain.setTargetAtTime(marOn ? .22 : 0, MAR.AC.currentTime, .6);
+  // se ela está passando pela borda, desenha também a parte que já entrou do outro lado
+  const x0 = B.x, meia = 2.5 * B.sc / MAR.W;
+  if (x0 - meia < 0 || x0 + meia > 1){ B.x = x0 > .5 ? x0 - 1 : x0 + 1; desenhaBaleia(t, now); B.x = x0; }
+  desenhaBaleia(t, now);              // a de verdade por último (é ela que a mão toca)
+  golfinhos.passo(t, dt, now);
+  golfinhos.desenha(t, now, MAR.dedos(now));
+  if (MAR.maosAtivas(now).length === 0) B.olhar = null;
+}
+function hud(s){
+  const e = id => document.getElementById(id);
+  e("hNotas").textContent = s.canto; e("hSopros").textContent = s.sopros; e("hResp").textContent = s.respostas; e("hGolf").textContent = s.golfinhos;
+}
+Object.assign(MAR.ganchos, { aoTocar, aoBeliscar, aoSoltar, aoFechar, cena, hud });
+MAR.monta({
+  nome: "whale.ascii",
+  dica: "hand over the whale: you sing for it · pinch: it blows · grab the dolphins",
+  titulo: "W H A L E",
+  paragrafos: [
+    "A humpback whale made of letters, swimming slowly. Every now and then it <em>sings on its own</em>.",
+    "Put your hand over its body: <em>your hand becomes its voice</em> — higher hand, higher note, always in tune. Its skin lights up wherever you pass.",
+    "Take your hand away and it <em>answers</em>, repeating what you sang, lower. <em>Pinch</em> its body to make it blow; close your hand suddenly and it slaps its tail.",
+    "It crosses the sea with a pod of <em>dolphins</em>, above and below. Brush past them and they whistle; <em>pinch</em> to hold one and let go to make it leap ahead.",
+  ],
+  hud: [["songs", "hNotas"], ["blows", "hSopros"], ["answers", "hResp"], ["dolphins", "hGolf"]],
+  botoes: [{ id: "bMar", txt: "sea on", on: true, title: "A low, calm background", onclick: el => { marOn = !marOn; el.classList.toggle("on", marOn); el.textContent = marOn ? "sea on" : "sea off"; } }],
+});
+MAR.inicia();
+window.__golf = golfinhos;
+window.__baleia = { B, spX, spY, spR, memoria, get cantando(){ return cantando; } };
+})();
+</script>
+</body>
+</html>
