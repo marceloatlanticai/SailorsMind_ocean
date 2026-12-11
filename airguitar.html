@@ -11,7 +11,7 @@
 html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;font-family:ui-monospace,"JetBrains Mono","SF Mono",Menlo,Consolas,monospace;color:var(--ink)}
 #cv{position:fixed;inset:0;width:100%;height:100%;display:block}
 body.vert #cv{left:50%;top:0;height:100%;width:calc(100vh * 9 / 16);max-width:100%;transform:translateX(-50%);box-shadow:0 0 0 1px #2a2036,0 0 60px rgba(255,61,127,.15)}
-body.vert #video,body.vert #stats{display:none!important}
+body.vert #video,body.vert #stats,body.vert #bHand{display:none!important}
 #bRec{color:#ff5b5b!important}
 #bRec.live{background:#ff3b3b!important;color:#fff!important;border-color:#ff3b3b!important}
 #recOut{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:rgba(7,4,12,.88);backdrop-filter:blur(6px)}
@@ -22,7 +22,7 @@ body.vert #video,body.vert #stats{display:none!important}
 #recOut a,#recOut button{display:inline-block;font:inherit;font-size:11.5px;letter-spacing:.08em;padding:10px 18px;border-radius:999px;cursor:pointer;text-decoration:none;margin:6px 8px 0 0;background:transparent;color:var(--hi);border:1px solid #3a2c4c}
 #recOut a.pri{background:#ff3d7f;border-color:#ff3d7f;color:#14060c;font-weight:700}
 #video{position:fixed;right:16px;bottom:16px;width:168px;height:126px;object-fit:cover;transform:scaleX(-1);border:1px solid #2a2036;border-radius:10px;opacity:.5;display:none;z-index:2}
-#bar{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;z-index:3;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 32px)}
+#bar{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;z-index:3;flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100vw - 32px)}
 #bar .grp{display:flex;border:1px solid #2a2036;border-radius:999px;overflow:hidden}
 #bar button{font:inherit;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--soft);background:rgba(10,6,16,.7);border:0;padding:7px 12px;cursor:pointer}
 #bar > button{border:1px solid #2a2036;border-radius:999px}
@@ -51,9 +51,10 @@ body.vert #video,body.vert #stats{display:none!important}
 <canvas id="cv"></canvas>
 <video id="video" playsinline muted></video>
 <div id="bar">
-  <div class="grp"><button data-mode="riff" class="on" title="Every strum plays the next chord of a rock riff">riff</button><button data-mode="power" title="Your neck hand picks the chord">power chords</button><button data-mode="solo" title="Single notes along the neck">solo</button></div>
+  <div class="grp"><button data-mode="riff" class="on" title="Every strum plays the next chord of a rock riff">riff</button><button data-mode="power" title="Your neck hand picks the chord: seven chords in E minor">power chords</button><button data-mode="solo" title="Single notes along the neck: the E minor pentatonic">solo</button></div>
   <button id="bDrums" class="on" title="Drums start when you play and stop when you stop">drums on</button>
   <button id="bCam" title="Switch between camera and mouse">camera</button>
+  <button id="bHand" title="Which hand holds the neck">right-handed</button>
   <button id="bRec" title="Record a vertical 9:16 video for social media, with you small in the corner">● rec 9:16</button>
 </div>
 <div id="recOut"><div class="box">
@@ -73,9 +74,9 @@ body.vert #video,body.vert #stats{display:none!important}
        \__\</pre>
   <h1>A I R &nbsp; G U I T A R</h1>
   <p>Grab the guitar that isn't there. Stand <em>2–3 m from the camera</em> so it sees you from the hips up.</p>
-  <p><em>Strum near your hip</em> — only fast moves count, and the harder you strum, the louder. Slide your other hand along the neck to change chords — just like a real guitar, <em>out by the headstock is low</em> and <em>close to your body is high</em>. Move it while the strings still ring and the note slides.</p>
-  <p><em>Riff</em>: every strum plays the next chord of a rock riff — you can't go wrong. Your neck hand moves the whole riff up and down the neck. <em>Power chords</em>: eight chords in E minor, one per fret. <em>Solo</em>: 13 notes of the pentatonic, one per fret.</p>
-  <p>Rock-star moves: throw the guitar <em>to the sky</em> for feedback · <em>jump</em> for the big hit · <em>windmill</em> strum for pyro · <em>headbang</em> for the hi-hat.</p>
+  <p><em>Strum near your hip</em> — small quick flicks are enough, up or down; the harder you strum, the louder. <em>Pick fast</em> and it turns into tight palm-muted chugs, with double kick on the drums. Slide your other hand along the neck to change chords — just like a real guitar, <em>out by the headstock is low</em> and <em>close to your body is high</em>.</p>
+  <p><em>Riff</em>: every strum plays the next chord of a rock riff — you can't go wrong. Your neck hand moves the riff between E, A, B and E an octave up; the band changes on the next bar. <em>Power chords</em>: seven chords in E minor, one per fret. <em>Solo</em>: 13 notes of the pentatonic — move your neck hand while a note rings for hammer-ons.</p>
+  <p>Rock-star moves: throw the guitar <em>to the sky</em> for feedback · <em>jump</em> for the big hit · <em>windmill</em> strum for pyro · <em>headbang</em> for the hi-hat · <em>lean into the camera</em>, drop to your knees, plant a power stance… every trick gets called out. Play like a thrash band, a punk band or a stadium band and the drummer follows you. Stop for a few seconds and the judges score your set.</p>
   <p style="color:var(--soft)">Best with headphones or speakers turned up.</p>
   <div class="bt"><button class="pri" id="bStart">start with camera</button><button id="bMouse">play with mouse &amp; keyboard</button></div>
   <div id="err"></div>
@@ -97,7 +98,9 @@ const norm = (x, y) => { const l = Math.hypot(x, y) || 1; return { x: x / l, y: 
 /* ═════════════ state ═════════════ */
 const ST = {
   mode: "riff", drums: true, input: "none", energy: 0, encoreT: -1e9,
-  chordName: "E5", chordT: -1e9, pos: { riff: 0, power: 0, solo: 0 }, riffPos: 0, strumKey: 0, slideT: -1e9,
+  chordName: "E5", chordT: -1e9, pos: { riff: 0, power: 0, solo: 0 }, riffPos: -1, riffKey: 0, lastRiffAdv: -1e9, slideT: -1e9,
+  lastPick: -1e9, legatoVel: 0, tremN: 0, tremT: -1e9, lastMute: 0, muteT: -1e9,
+  canhoto: false, riffId: "rock", riffNext: null, riffEstavel: 0, posT: { riff: 0, power: 0, solo: 0 },
   lastStrum: -1e9, lastStrumHit: -1e9, lastWindUse: -1e9, flash: 0, armUp: 0, armUpTarget: 0,
   lastJump: -1e9, lastBang: -1e9, jumpT: -1e9, banner: null,
   mouseFret: .9, keyArmUp: false, stats: { strums: 0, jumps: 0, windmills: 0 },
@@ -105,34 +108,51 @@ const ST = {
 
 /* ═════════════ music ═════════════ */
 const ROOT = { E5: 40, G5: 43, A5: 45, Bb5: 46, B5: 47, C5: 48, D5: 50 };
-const RIFF = ["E5", "E5", "G5", "A5", "E5", "E5", "Bb5", "A5", "E5", "E5", "G5", "A5", "C5", "B5", "G5", "A5"];
-const voicing = r => [r, r + 7, r + 12];                             // power chord: root, fifth, octave
+/* the riffs: the band picks one to fit the way you play (it switches only when a riff comes round) */
+const RIFFS = {
+  rock:   { name: "ROCK",   steps: ["E5", "E5", "G5", "A5", "E5", "E5", "Bb5", "A5", "E5", "E5", "G5", "A5", "C5", "B5", "G5", "A5"] },
+  anthem: { name: "ANTHEM", steps: ["E5", "E5", "E5", "D5", "C5", "C5", "C5", "D5", "E5", "E5", "E5", "D5", "G5", "G5", "A5", "A5"] },
+  punk:   { name: "PUNK",   steps: ["E5", "E5", "E5", "E5", "A5", "A5", "B5", "B5", "E5", "E5", "E5", "E5", "G5", "G5", "A5", "B5"] },
+  thrash: { name: "THRASH", steps: ["E5", "E5", "E5", "E5", "G5", "E5", "E5", "Bb5", "E5", "E5", "E5", "E5", "A5", "G5", "Bb5", "A5"] },
+};
+// power chord: root, fifth, octave — high up the neck just root and fifth, which stays clean through the drive
+const voicing = r => r >= 55 ? [r, r + 7] : [r, r + 7, r + 12];
 const NOMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
 const nomeNota = m => NOMES[((m % 12) + 12) % 12];
-/* the neck, like a real one: the headstock end is low, the body end is high.
-   Every mode is a list of positions, each sitting on a fret (0 = open string at the nut, 12 = octave by the body). */
-const PENTA = [52, 55, 57, 59, 62, 64, 67, 69, 71, 74, 76, 79, 81];   // E minor pentatonic, 13 notes
+/* The neck works like a real one: out by the headstock is low, close to the body is high.
+   And nothing on it can clash with anything else:
+   · power chords — the E-minor frets of the low E string: E5 G5 A5 B5 C5 D5 E5'
+   · riff — the whole riff moves as one block between E, A, B, E an octave up and A an octave up
+     (I–IV–V–I–IV), and only on the first beat of a bar, the way a band changes chords together
+   · solo — the E minor pentatonic, 13 notes, every one of them fits with every other */
+const PENTA = [52, 55, 57, 59, 62, 64, 67, 69, 71, 74, 76, 79, 81];
 const NECK = {
-  // power chords on the low E string, only the frets of E minor: always sounds right
-  power: [0, 2, 3, 5, 7, 8, 10, 12].map(f => ({ fret: f, key: 40 + f, name: nomeNota(40 + f) + "5" })),
-  // the riff keeps its shape and moves up the neck like a guitarist sliding the whole pattern
-  riff: [0, 3, 5, 7, 10, 12].map(f => ({ fret: f, key: f, name: nomeNota(40 + f) })),
-  // the solo walks the pentatonic, one note per fret, low by the headstock and high by the body
+  power: [0, 3, 5, 7, 8, 10, 12].map(f => ({ fret: f, key: 40 + f, name: nomeNota(40 + f) + "5" + (f === 12 ? "'" : "") })),
+  riff: [0, 5, 7, 12, 17].map(f => ({ fret: f, key: f, name: nomeNota(40 + f) + (f >= 12 ? "'" : "") })),
   solo: PENTA.map((m, i) => ({ fret: i, key: m, name: nomeNota(m) + (m >= 76 ? "'" : "") })),
 };
-/* fret → distance from the guitar body (in shoulder widths). Real frets get closer toward the body;
-   we mix that with even spacing so the high positions are still easy to hit. */
-const NECK_NEAR = .8, NECK_FAR = 2.2;
-function trasteCoord(f){
-  const real = (1 - Math.pow(2, -f / 12)) * 2, igual = f / 12;
-  return NECK_FAR - (NECK_FAR - NECK_NEAR) * (.55 * real + .45 * igual);
+/* Each position owns a stretch of the neck, measured from the guitar body in shoulder widths
+   (NECK_FAR is the nut, NECK_NEAR is where the neck meets the body). The stretches get a little
+   shorter toward the body, like real frets, but stay wide enough for a camera to tell them apart. */
+const NECK_NEAR = .5, NECK_FAR = 2.2, AFILA = 1.35;   // the frets now run all the way to the guitar body
+const ZONAS = {};
+for (const modo in NECK){
+  const n = NECK[modo].length, q = Math.pow(1 / AFILA, 1 / Math.max(1, n - 1)), w = [];
+  for (let i = 0; i < n; i++) w.push(Math.pow(q, i));
+  const soma = w.reduce((x, y) => x + y, 0);
+  let a = NECK_FAR;
+  ZONAS[modo] = w.map(wi => { const b = a - wi / soma * (NECK_FAR - NECK_NEAR), z = { a, b, c: (a + b) / 2, w: a - b }; a = b; return z; });
 }
-// where the hand sits for each position: between the fret and the one before it (or right at the nut)
-const posCoord = q => q.fret === 0 ? trasteCoord(0) - .02 : trasteCoord(q.fret - .45);
+const centroZona = (modo, i) => ZONAS[modo][i].c;
+const nomeTom = k => (NECK.riff.find(q => q.key === k) || { name: nomeNota(40 + k) }).name;
 
-/* ═════════════ audio: a plucked string through an amp ═════════════ */
+/* ═════════════ audio: plucked strings through two amps ═════════════
+   Every note is played twice — two takes through two amps, one left and one right — the way rock
+   records double-track guitars. Each side has its own string sound, so the two never beat. */
 let recDest = null;
-let AC = null, gBus, master, drumBus, verb, fbG, fbOsc, fbOsc2, noiseBuf;
+let AC = null, gIn = [], master, drumBus, verb, fbG, fbOsc, fbOsc2, noiseBuf;
+const LOG = [];   // the last notes played (for testing)
+const ENVIO = [];
 function impulse(sec, pw){
   const n = Math.floor(AC.sampleRate * sec), b = AC.createBuffer(2, n, AC.sampleRate);
   for (let c = 0; c < 2; c++){ const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (rnd() * 2 - 1) * Math.pow(1 - i / n, pw); }
@@ -149,18 +169,15 @@ function initAudio(){
   AC = new (window.AudioContext || window.webkitAudioContext)();
   master = AC.createGain(); master.gain.value = .9;
   const comp = AC.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
-  master.connect(comp); comp.connect(AC.destination);
-  recDest = AC.createMediaStreamDestination(); comp.connect(recDest);   // the recorder hears exactly what you hear
+  // a brick-wall limiter at the very end: the mix never clips (clipping the whole mix is harsh and sounds out of tune)
+  const lim = AC.createDynamicsCompressor(); lim.threshold.value = -4; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .001; lim.release.value = .12;
+  const trim = AC.createGain(); trim.gain.value = .82;
+  master.connect(comp); comp.connect(lim); lim.connect(trim); trim.connect(AC.destination);
+  recDest = AC.createMediaStreamDestination(); trim.connect(recDest);   // the recorder hears exactly what you hear
   verb = AC.createConvolver(); verb.buffer = impulse(1.9, 2.6);
   const wet = AC.createGain(); wet.gain.value = .22; verb.connect(wet); wet.connect(master);
-  // guitar → drive → amp cabinet
-  gBus = AC.createGain();
-  const hp = biq("highpass", 90, .7), pre = AC.createGain(); pre.gain.value = 5;
-  const sh = AC.createWaveShaper(); sh.curve = distCurve(); sh.oversample = "4x";
-  const mids = biq("peaking", 750, 1, -3), pres = biq("peaking", 2400, 1, 4), cab = biq("lowpass", 4300, .7);
-  const out = AC.createGain(); out.gain.value = .3;
-  gBus.connect(hp); hp.connect(pre); pre.connect(sh); sh.connect(mids); mids.connect(pres); pres.connect(cab); cab.connect(out);
-  out.connect(master); out.connect(verb);
+  // guitar → drive → amp cabinet, twice
+  gIn = [amp(-.55), amp(.55)];
   drumBus = AC.createGain(); drumBus.gain.value = .75; drumBus.connect(master);
   const dv = AC.createGain(); dv.gain.value = .25; drumBus.connect(dv); dv.connect(verb);
   // feedback (guitar to the sky): a sine that screams through the drive
@@ -169,28 +186,44 @@ function initAudio(){
   lfo.connect(lg); lg.connect(fbOsc.detune); lg.connect(fbOsc2.detune);
   fbG = AC.createGain(); fbG.gain.value = 0;
   const g2 = AC.createGain(); g2.gain.value = .35;
-  fbOsc.connect(fbG); fbOsc2.connect(g2); g2.connect(fbG); fbG.connect(gBus);
+  fbOsc.connect(fbG); fbOsc2.connect(g2); g2.connect(fbG); fbG.connect(gIn[0]); fbG.connect(gIn[1]);
   fbOsc.start(); fbOsc2.start(); lfo.start();
   noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
   const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = rnd() * 2 - 1;
   // build the string sounds ahead of time
   const all = new Set();
-  for (const k in ROOT) voicing(ROOT[k]).forEach(m => all.add(m));
   NECK.power.forEach(q => voicing(q.key).forEach(m => all.add(m)));
+  for (const q of NECK.riff) for (const k in ROOT) voicing(ROOT[k] + q.key).forEach(m => all.add(m));
   PENTA.forEach(m => all.add(m));
-  const lista = [...all];
-  const passo = () => { for (let i = 0; i < 4 && lista.length; i++) ksBuf(lista.shift()); if (lista.length) setTimeout(passo, 0); };
+  const lista = []; for (const m of all) lista.push([m, 0], [m, 1]);
+  const passo = () => { for (let i = 0; i < 3 && lista.length; i++){ const [m, l] = lista.shift(); ksBuf(m, l); } if (lista.length) setTimeout(passo, 0); };
   passo();
+}
+function amp(pan){
+  const inp = AC.createGain();
+  // a little mid push before the drive keeps power chords tight; the rest is the same amp as before
+  const hp = biq("highpass", 95, .7), tight = biq("peaking", 820, .9, 3), pre = AC.createGain(); pre.gain.value = 5;
+  const sh = AC.createWaveShaper(); sh.curve = distCurve(); sh.oversample = "4x";
+  const low = biq("lowshelf", 130, undefined, 2), mids = biq("peaking", 750, 1, -3), pres = biq("peaking", 2400, 1, 4), cab = biq("lowpass", 4400, .7);
+  const out = AC.createGain(); out.gain.value = .27;
+  inp.connect(hp); hp.connect(tight); tight.connect(pre); pre.connect(sh); sh.connect(low); low.connect(mids); mids.connect(pres); pres.connect(cab); cab.connect(out);
+  let dst = out;
+  if (AC.createStereoPanner){ const pn = AC.createStereoPanner(); pn.pan.value = pan; out.connect(pn); dst = pn; }
+  const send = AC.createGain(); dst.connect(master); dst.connect(send); send.connect(verb);
+  ENVIO.push(send);   // reverb send: pulled back on chugs so they stay tight, open chords get the full room
+  return inp;
 }
 /* Karplus–Strong: a burst of noise in a delay line that loses a little each pass */
 const KS = new Map();
-function ksBuf(m){
-  if (KS.has(m)) return KS.get(m);
-  const sr = AC.sampleRate, f = hz(m), L = Math.floor(sr * 2.6);
+function ksBuf(m, lado = 0){
+  const id = m * 2 + lado;
+  if (KS.has(id)) return KS.get(id);
+  const sr = AC.sampleRate, f = hz(m), L = Math.floor(sr * (m >= 60 ? 1.6 : 2.2));
   const b = AC.createBuffer(1, L, sr), d = b.getChannelData(0);
   const N = sr / f - .5, Ni = Math.floor(N), fr = N - Ni;
   let last = 0;
-  for (let i = 0; i <= Ni + 1; i++){ last = last * .45 + (rnd() * 2 - 1) * .55; d[i] = last; }
+  const sm = lado ? .38 : .45;   // the second take is picked a touch brighter
+  for (let i = 0; i <= Ni + 1; i++){ last = last * sm + (rnd() * 2 - 1) * (1 - sm); d[i] = last; }
   const g = .9968 + (f < 120 ? .0018 : 0);
   for (let i = Ni + 2; i < L; i++){
     const a = d[i - Ni] * (1 - fr) + d[i - Ni - 1] * fr;
@@ -199,27 +232,55 @@ function ksBuf(m){
   }
   const fade = Math.floor(sr * .15);
   for (let i = 0; i < fade; i++) d[L - 1 - i] *= i / fade;
-  KS.set(m, b);
+  KS.set(id, b);
   return b;
 }
 let voices = [];
-function choke(t){
+function choke(t, dur = .035){
   for (const v of voices){
-    try { v.g.gain.cancelScheduledValues(t); v.g.gain.setValueAtTime(v.g.gain.value, t); v.g.gain.linearRampToValueAtTime(0, t + .035); v.src.stop(t + .05); } catch(e){}
+    try { v.g.gain.cancelScheduledValues(t); v.g.gain.setValueAtTime(v.g.gain.value, t); v.g.gain.linearRampToValueAtTime(0, t + dur); v.src.stop(t + dur + .015); } catch(e){}
   }
   voices = [];
 }
-function playStrum(midis, vel, up){
+/* play notes on both amps.
+   mute 0 = open, ringing strings · mute 1 = palm mute (the picking hand resting on the strings:
+   a short, dark "chug" — what fast metal picking sounds like). legato = a hammer-on, no pick attack. */
+function tocaNotas(midis, vel, up, opt = {}){
   initAudio();
-  const t = AC.currentTime + .004;
-  choke(t);
+  const t = AC.currentTime + .004, mute = clamp(opt.mute || 0);
+  choke(t, opt.legato ? .02 : .035);
   const order = up ? midis.slice().reverse() : midis;
-  order.forEach((m, i) => {
-    const src = AC.createBufferSource(); src.buffer = ksBuf(m);
-    const g = AC.createGain(); g.gain.value = (.5 + .5 * vel) * (i ? .85 : 1) * (up ? .85 : 1);
-    src.connect(g); g.connect(gBus); src.start(t + i * .011);
-    voices.push({ src, g, m });
-  });
+  // the drive sustains everything, so a chug needs a quick, deep fall and a hand-stop at the end
+  const tau = 2.5 * Math.pow(.022 / 2.5, mute);                       // seconds for the ring to fall away
+  let corte = mute > .55 ? lerp(.38, .075, (mute - .55) / .45) : 0;   // palm stops the strings after this long
+  if (corte && opt.isi) corte = Math.min(corte, Math.max(.045, opt.isi * .72));   // and always before the next stroke
+  const cut = opt.brilho ? 9000 * Math.pow(4200 / 9000, mute) : 9000 * Math.pow(1700 / 9000, mute);
+  // a chug hits the drive harder than an open chord: it should be the heaviest sound, not the quietest
+  const nivel = (.5 + .5 * vel) * (up ? .85 : 1) * (opt.legato ? .8 : 1) * (1 + mute * 1.1);
+  const fim = corte ? corte + .02 : Math.min(2.3, tau * 5 + .1);
+  for (const e of ENVIO) e.gain.setTargetAtTime(lerp(1, .12, mute), t, mute > .5 ? .02 : .15);
+  // solo notes that ring get a singer's vibrato after a moment (±12 cents, 5.6 per second)
+  let vib = null;
+  if (opt.vibrato && mute < .4){
+    const lfo = AC.createOscillator(); lfo.frequency.value = 5.6;
+    vib = AC.createGain(); vib.gain.setValueAtTime(0, t + .24); vib.gain.linearRampToValueAtTime(.007, t + .62);
+    lfo.connect(vib); lfo.start(t); lfo.stop(t + fim);
+  }
+  for (let lado = 0; lado < 2; lado++){
+    const lp = biq("lowpass", cut, .6); lp.connect(gIn[lado]);
+    order.forEach((m, i) => {
+      const src = AC.createBufferSource(); src.buffer = ksBuf(m, lado);
+      const g = AC.createGain(), t0 = t + i * (mute > .5 ? .004 : .011) + lado * .009, lv = nivel * (i ? .85 : 1);
+      if (opt.legato){ g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(lv, t0 + .012); }
+      else g.gain.setValueAtTime(lv, t0);
+      if (mute > .02) g.gain.setTargetAtTime(0, t0 + .018, tau);
+      if (corte){ g.gain.setValueAtTime(lv * Math.exp(-(corte - .03) / tau), t0 + corte - .012); g.gain.linearRampToValueAtTime(0, t0 + corte); }
+      if (vib) vib.connect(src.playbackRate);
+      src.connect(g); g.connect(lp); src.start(t0); src.stop(t0 + fim);
+      voices.push({ src, g, m });
+    });
+  }
+  LOG.push({ t: performance.now(), m: midis.slice(), mute, vel, legato: !!opt.legato }); if (LOG.length > 600) LOG.shift();
 }
 /* drums, all synthesized */
 function nz(t, dur, filt, f, q, gain){
@@ -254,18 +315,29 @@ function cheer(){
 /* drum machine: starts when you play, stops a few seconds after you stop */
 const BPM = 118, STEP = 60 / BPM / 2;
 let nextT = 0, step = 0, rodando = false;
+const DRUM = { t0: 0 };
 const BATIDAS = [];
 setInterval(() => {
   if (!AC) return;
   const vivo = ST.drums && performance.now() - ST.lastStrum < 7000;
   if (!vivo){ rodando = false; return; }
-  if (!rodando){ rodando = true; nextT = AC.currentTime + .05; step = 0; }
+  if (!rodando){ rodando = true; nextT = AC.currentTime + .05; step = 0; DRUM.t0 = nextT; }
   while (nextT < AC.currentTime + .12){
-    const s = step % 16, b = s % 8;
-    if (b === 0 || b === 4 || b === 5) kick(nextT, b === 5 ? .7 : 1);
-    if (b === 2 || b === 6) snare(nextT);
-    hat(nextT, b % 2 ? .35 : .6, b === 7 && ST.energy > .5);
-    if (s === 0 && ST.energy > .7) crash(nextT, .6);
+    const s = step % 16, b = s % 8, est = SHOW.estilo;
+    // the drummer follows your style: tremolo or thrash → double bass, punk → the fast "oom-pa",
+    // doom → half time, blues → shuffle, stadium → big crashes, otherwise a straight rock beat
+    const metal = performance.now() - ST.tremT < 400 || est === "THRASH METAL" || est === "SHRED";
+    if (metal){ kick(nextT, b === 0 || b === 4 ? 1 : .6); kick(nextT + STEP / 2, .5); if (b === 2 || b === 6) snare(nextT); hat(nextT, b % 2 ? .3 : .5); }
+    else if (est === "PUNK ROCK"){ if (b % 2 === 0) kick(nextT, b === 0 ? 1 : .8); else snare(nextT, .8); hat(nextT, .45); }
+    else if (est === "DOOM"){ if (b === 0) kick(nextT, 1.15); if (b === 3) kick(nextT, .55); if (b === 4) snare(nextT, 1.1); if (b % 2 === 0) hat(nextT, .3, b === 6); if (s === 0) crash(nextT, .55); }
+    else if (est === "BLUES ROCK"){ if (b === 0 || b === 4) kick(nextT, .9); if (b === 2 || b === 6) snare(nextT, .75); hat(nextT + (b % 2 ? STEP / 3 : 0), b % 2 ? .28 : .5); }
+    else {
+      if (b === 0 || b === 4 || b === 5) kick(nextT, b === 5 ? .7 : 1);
+      if (b === 2 || b === 6) snare(nextT);
+      hat(nextT, b % 2 ? .35 : .6, b === 7 && ST.energy > .5);
+      if (est === "STADIUM ROCK" && b === 0 && s !== 0) crash(nextT, .35);
+    }
+    if (s === 0 && ST.energy > .7 && est !== "DOOM") crash(nextT, .6);
     if (b === 0 || b === 4) BATIDAS.push(nextT);
     nextT += STEP; step++;
   }
@@ -300,7 +372,7 @@ const rgb = (c, k = 1) => "rgb(" + Math.min(255, c[0] * k | 0) + "," + Math.min(
 
 /* ═════════════ the body ═════════════ */
 const BODY = { ok: false, P: null, S: 120, fret: "l", swapCnt: 0, bodyC: { x: 0, y: 0 }, dir: { x: -1, y: 0 }, len: 0, u: .5,
-  prevSd: null, prevAlong: 0, prevW: null, prevT: 0, lastHigh: -1e9, baseY: null, prevShY: null, prevRel: null,
+  tr: { dir: 0, start: 0, ext: 0, fired: true, lastAmp: 1, prevP: null }, prevT: 0, lastHigh: -1e9, baseY: null, prevShY: null, prevRel: null,
   seen: -1e9, strAmp: 0, strT: -1e9, hairA: 0, hairV: 0 };
 function processPose(P, now, forced){
   const dt = BODY.prevT ? Math.max(.008, (now - BODY.prevT) / 1000) : .033;
@@ -313,18 +385,10 @@ function processPose(P, now, forced){
   BODY.S = gap ? Sraw : BODY.S + (Sraw - BODY.S) * .15;
   const S = BODY.S;
   const hipMid = hv ? mid(P.lHip, P.rHip) : { x: shMid.x, y: shMid.y + 1.55 * S, v: 0 };
-  // which hand frets: the one stretched farther from the hips (works for lefties too)
-  let fretK;
-  if (forced) fretK = "lWr";
-  else {
-    const dl = Math.abs(P.lWr.x - hipMid.x), dr = Math.abs(P.rWr.x - hipMid.x);
-    const cur = BODY.fret === "l" ? dl : dr, oth = BODY.fret === "l" ? dr : dl;
-    if (oth - cur > .45 * S){ if (++BODY.swapCnt > 8){ BODY.fret = BODY.fret === "l" ? "r" : "l"; BODY.swapCnt = 0; } }
-    else BODY.swapCnt = 0;
-    fretK = BODY.fret === "l" ? "lWr" : "rWr";
-  }
+  // which hand frets: the hand on the left of the screen for right-handers (the button flips it for left-handers)
+  const fretK = forced || !ST.canhoto ? "lWr" : "rWr";
   const strumK = fretK === "lWr" ? "rWr" : "lWr";
-  const F = P[fretK], Wr = P[strumK];
+  const F = P[fretK], Wr = P[strumK === "rWr" ? "rHa" : "lHa"] || P[strumK];   // strum with the middle of the hand
   const side = Math.sign(F.x - hipMid.x) || -1;
   const bodyC = { x: hipMid.x - side * .12 * S, y: hipMid.y - .32 * S };
   const dx = F.x - bodyC.x, dy = F.y - bodyC.y, len = Math.hypot(dx, dy);
@@ -337,103 +401,185 @@ function processPose(P, now, forced){
   // guitar to the sky
   ST.armUpTarget = (F.y < P.nose.y - .25 * S && F.v > .3) ? 1 : 0;
   if (!ST.armUpTarget) escolhePosicao(BODY.neckPos, now);
+  if (now - ST.posT.riff >= 250) ST.riffEstavel = ST.pos.riff;
   detectaPalhetada(Wr, now, dt, gap, S, shMid);
   detectaPulo(shMid, now, dt, gap, S);
   detectaCabecada(P.nose, shMid, now, dt, gap, S);
+  if (!forced) SHOW.corpo(P, now, S, shMid, dt, gap);
 }
-/* the fret hand picks the closest position on the neck; it has to cross a little past the
-   halfway point to switch, so a shaky camera doesn't flicker between two notes */
+/* the fret hand sits in one stretch of the neck; it has to go a little past the edge to move to
+   the next one, so a shaky camera never flickers between two chords */
 function escolhePosicao(x, now){
   for (const modo of ["riff", "power", "solo"]){
-    const L = NECK[modo], cur = ST.pos[modo];
-    let best = cur, bd = Math.abs(x - posCoord(L[cur]));
-    for (let i = 0; i < L.length; i++){
-      const d = Math.abs(x - posCoord(L[i]));
-      const gapViz = Math.abs(posCoord(L[Math.min(L.length - 1, i + 1)]) - posCoord(L[Math.max(0, i - 1)])) / 2;
-      if (i !== cur && d < bd - gapViz * .32){ best = i; bd = d; }
-    }
-    if (best !== cur){ ST.pos[modo] = best; if (modo === ST.mode) mudouPosicao(now); }
+    const Z = ZONAS[modo], cur = ST.pos[modo], z = Z[cur], h = z.w * .3;
+    if (x <= z.a + h && x >= z.b - h) continue;
+    let i = 0; while (i < Z.length - 1 && x < Z[i].b) i++;
+    if (i !== cur){ ST.pos[modo] = i; ST.posT[modo] = now; if (modo === ST.mode){ mudouPosicao(now); SHOW.corrida(now); } }
   }
 }
-/* moving the fret hand while the strings still ring = a slide, like a real guitarist */
+/* Chords change on your next strum — a ringing chord is never bent (that is what sounded out of
+   tune). In the solo, moving the fret hand while a note still rings plays the new note as a
+   hammer-on / pull-off: no pick needed, a little softer each time, like fast legato licks. */
 function mudouPosicao(now){
   const q = NECK[ST.mode][ST.pos[ST.mode]];
-  if (AC && voices.length && now - ST.lastStrumHit < 1600){
-    const t = AC.currentTime, k = Math.pow(2, (q.key - ST.strumKey) / 12);
-    for (const v of voices){ try { v.src.playbackRate.setTargetAtTime(k, t, .028); } catch(e){} }
-    ST.slideT = now;
-    if (BODY.F) faiscas(BODY.F.x, BODY.F.y, 4, .35);
-    ST.chordName = ST.mode === "riff" ? acordeAtual(-1).name : q.name; ST.chordT = now - 300;
-  } else if (ST.mode !== "riff"){ ST.chordName = q.name; ST.chordT = now - 400; }
+  if (ST.mode === "power"){ ST.chordName = q.name; ST.chordT = now - 400; }
+  if (ST.mode !== "solo") return;
+  ST.chordName = q.name; ST.chordT = now - 300;
+  if (!AC || now - ST.lastStrumHit > 900 || ST.legatoVel < .22) return;
+  ST.legatoVel *= .86;
+  tocaNotas([q.key], ST.legatoVel, false, { legato: true, brilho: true, vibrato: true });
+  SHOW.hammer(now);
+  ST.lastStrumHit = now; ST.slideT = now;
+  if (BODY.F) faiscas(BODY.F.x, BODY.F.y, 3, .3);
 }
-/* a strum = the strumming hand crossing the strings fast */
+/* ═════════════ the strumming hand ═════════════
+   A stroke is any quick move of the hand across the strings, up or down, anywhere near the
+   guitar body — there is no line to cross. The hand's path is cut at every turn, and each leg
+   that is fast enough and long enough sounds once, as soon as it gets going (which also hides
+   part of the camera's delay). Measured against the hips, so moving the whole body doesn't strum. */
+const PICK = { VON: .85, AMIN: .045, AREV: .028, VLEG: .6 };   // speed and average leg speed (shoulder widths per second), leg length and turn hysteresis (shoulder widths)
 function detectaPalhetada(w, now, dt, gap, S, shMid){
-  const c = BODY.bodyC, d = BODY.dir;
-  const rx = w.x - c.x, ry = w.y - c.y;
-  const sd = d.x * ry - d.y * rx, along = d.x * rx + d.y * ry;
+  const T = BODY.tr, c = BODY.bodyC, d = BODY.dir;
+  let n = { x: -d.y, y: d.x }; if (n.y < 0) n = { x: -n.x, y: -n.y };     // across the strings, pointing down
+  const ref = BODY.P.ref && BODY.P.ref.v > .45 ? BODY.P.ref : BODY.hv ? BODY.hipMid : shMid;
+  const rx = w.x - c.x, ry = w.y - c.y, along = (d.x * rx + d.y * ry) / S, across = (n.x * rx + n.y * ry) / S;
+  const relx = (w.x - ref.x) / S, rely = (w.y - ref.y) / S;
   if (w.y < shMid.y - .25 * S) BODY.lastHigh = now;
-  if (!gap && BODY.prevSd !== null && w.v > .3){
-    const dentro = along > -1.3 * S && along < 1.0 * S;
-    if (dentro && sd !== 0 && Math.sign(sd) !== Math.sign(BODY.prevSd)){
-      const v = Math.abs(sd - BODY.prevSd) / dt / S;
-      if (v > 2.0 && now - ST.lastStrumHit > 75){
-        const down = w.y > BODY.prevW.y;
-        const vel = clamp(.3 + (v - 2) / 9 * .7, .3, 1);
-        const moinho = down && now - BODY.lastHigh < 650 && BODY.lastHigh > ST.lastWindUse;
-        palhetada(vel, !down, moinho, { x: c.x + d.x * along, y: c.y + d.y * along }, now);
-      }
-    }
+  if (gap || T.prevP === null || w.v < .2){ T.p = T.prevP = 0; T.rx = relx; T.ry = rely; T.vPrev = undefined; T.dir = 0; T.start = T.ext = 0; T.fired = true; return; }
+  /* The stroke is measured along the way the hand really moves. Most people strum straight up and
+     down even when the neck points up at the sky (measuring across the neck lost almost half of
+     each stroke). With little motion the axis leans vertical; it turns smoothly, and the travel is
+     added up step by step, so turning the axis never fakes a stroke. */
+  const vx = (relx - T.rx) / dt, vy = (rely - T.ry) / dt; T.rx = relx; T.ry = rely;
+  const A = T.ax || (T.ax = { xx: .05, yy: .3, xy: 0, u: { x: 0, y: 1 } });
+  const al = 1 - Math.exp(-dt / .4);
+  A.xx += (vx * vx - A.xx) * al; A.yy += (vy * vy - A.yy) * al; A.xy += (vx * vy - A.xy) * al;
+  const th = .5 * Math.atan2(2 * A.xy, A.xx - A.yy);
+  let pa = { x: Math.cos(th), y: Math.sin(th) };
+  let pr = norm(n.x * .35, n.y * .35 + .65);
+  if (pa.x * A.u.x + pa.y * A.u.y < 0) pa = { x: -pa.x, y: -pa.y };
+  if (pr.x * A.u.x + pr.y * A.u.y < 0) pr = { x: -pr.x, y: -pr.y };
+  const forca = clamp((A.xx + A.yy - .4) / 1.2);
+  const alvo = norm(lerp(pr.x, pa.x, forca), lerp(pr.y, pa.y, forca)), gi = 1 - Math.exp(-dt / .15);
+  A.u = norm(lerp(A.u.x, alvo.x, gi), lerp(A.u.y, alvo.y, gi));
+  T.p += (A.u.x * vx + A.u.y * vy) * dt;
+  const p = T.p;
+  const vr = (p - T.prevP) / dt; T.prevP = p;
+  const v = T.vPrev === undefined ? vr : .65 * vr + .35 * T.vPrev; T.vPrev = vr;   // a touch of smoothing against single-frame spikes
+  const k = ST.input === "mouse" ? 1.8 : 1;   // a mouse moves too easily: ask for a bit more
+  // find the turns
+  if (T.dir === 0){ if (Math.abs(v) > .3){ T.dir = v > 0 ? 1 : -1; T.start = T.ext = p; T.t0 = now; T.fired = false; } }
+  else if (T.dir === 1){
+    if (p > T.ext) T.ext = p;
+    else if (T.ext - p > PICK.AREV * k){ T.lastAmp = T.ext - T.start; T.dir = -1; T.start = T.ext; T.ext = p; T.t0 = now; T.fired = false; }
+  } else {
+    if (p < T.ext) T.ext = p;
+    else if (p - T.ext > PICK.AREV * k){ T.lastAmp = T.start - T.ext; T.dir = 1; T.start = T.ext; T.ext = p; T.t0 = now; T.fired = false; }
   }
-  BODY.prevSd = sd; BODY.prevAlong = along; BODY.prevW = { x: w.x, y: w.y };
+  if (Math.abs(v) < .25 && !T.fired){ T.start = p; T.t0 = now; }   // a hand at rest starts its next stroke from here
+  const vLeg = Math.abs(p - T.start) / Math.max(.06, (now - T.t0) / 1000);   // a real stroke is quick from start to end, not just at one instant
+  const dentro = along > -1.5 && along < 1.1 && Math.abs(across) < 1.25;
+  if (!T.fired && T.dir !== 0 && dentro && T.dir * v > PICK.VON * k && Math.abs(p - T.start) >= PICK.AMIN * k && vLeg > PICK.VLEG * k && now - ST.lastStrumHit > 55){
+    T.fired = true;
+    const down = T.dir > 0, spd = Math.abs(v) / k;
+    const vel = clamp(.35 + (spd - PICK.VON) / 4.5 * .65, .35, 1);
+    const moinho = down && now - BODY.lastHigh < 650 && BODY.lastHigh > ST.lastWindUse && T.lastAmp > .8;
+    golpe(vel, !down, moinho, { x: c.x + d.x * along * S, y: c.y + d.y * along * S }, now, T.lastAmp / k);
+  }
 }
-function acordeAtual(desloc = 0){
+/* Fast strokes and small ones become palm-muted chugs — that's how metal picking sounds; a big
+   stroke rings open, and so does the first stroke after a pause. Keep picking fast and the drums
+   go double bass. */
+function golpe(vel, up, moinho, pt, now, amp){
+  const isi = (now - ST.lastPick) / 1000;
+  ST.lastPick = now; ST.isi = isi;
+  let mute = 0;
+  if (isi < .6 && !moinho){
+    mute = clamp((.22 - isi) / .1);
+    mute = Math.max(mute, clamp((.25 - amp) / .17) * .6);
+  }
+  ST.tremN = isi < .2 ? ST.tremN + 1 : 0;
+  if (ST.tremN === 5) SHOW.tremIni = now;
+  if (ST.tremN >= 5){
+    ST.tremT = now;
+    if (SHOW.set) SHOW.set.tremS += isi;
+    const dur = now - SHOW.tremIni;
+    if (ST.tremN === 8) grito("trem", "TREMOLO!", "", "cyan", 200, 6000, now);
+    if (dur > 6000) grito("shredlord", "SHRED LORD!", "6 seconds of pure picking", "cyan", 900, 25000, now);
+    else if (dur > 3000) grito("mgun", "MACHINE GUN PICKING!", "rat-a-tat-a-tat", "cyan", 500, 15000, now);
+  }
+  palhetada(vel, up, moinho, pt, now, mute);
+}
+function acordeRiff(step, key = ST.riffKey, id = ST.riffId){
+  const R = RIFFS[id].steps, nm = R[((step % R.length) + R.length) % R.length], r = ROOT[nm] + key;
+  return { name: nomeNota(r) + "5", midis: voicing(r), key };
+}
+function acordeAtual(){
+  if (ST.mode === "riff") return acordeRiff(Math.max(0, ST.riffPos));
   const q = NECK[ST.mode][ST.pos[ST.mode]];
-  if (ST.mode === "riff"){
-    const nm = RIFF[((ST.riffPos + desloc) % RIFF.length + RIFF.length) % RIFF.length], r = ROOT[nm] + q.key;
-    return { name: nomeNota(r) + "5", midis: voicing(r), key: q.key, fret: q.fret };
-  }
-  if (ST.mode === "power") return { name: q.name, midis: voicing(q.key), key: q.key, fret: q.fret };
-  return { name: q.name, midis: [q.key], key: q.key, fret: q.fret };
+  if (ST.mode === "power") return { name: q.name, midis: voicing(q.key), key: q.key };
+  return { name: q.name, midis: [q.key], key: q.key };
 }
-function palhetada(vel, up, moinho, pt, now){
+function palhetada(vel, up, moinho, pt, now, mute = 0){
   initAudio();
+  if (!mute) ST.isi = 0;
+  const pausa = now - ST.lastStrum > 1500;
   ST.lastStrumHit = now; ST.lastStrum = now;
-  const a = acordeAtual();
-  if (ST.mode === "riff") ST.riffPos++;
   if (moinho){
-    vel = 1; ST.lastWindUse = now; ST.stats.windmills++;
-    crash(AC.currentTime, .9); pyro(); faixa("WINDMILL!");
-    ST.energy = clamp(ST.energy + .1);
+    vel = 1; mute = 0; ST.lastWindUse = now; ST.stats.windmills++;
+    crash(AC.currentTime, .9); pyro();
+    SHOW.winds.push(now); SHOW.winds = SHOW.winds.filter(x => now - x < 6000);
+    if (!(SHOW.winds.length >= 2 && grito("frenzy", "WINDMILL FRENZY!", "the arm is a blur", "amber", 800, 15000, now))) grito("wind", "WINDMILL!", "", "amber", 400, 0, now);
+    if (SHOW.set) SHOW.set.winds++;
+    ST.energy = clamp(ST.energy + .08);
   }
-  playStrum(a.midis, vel, up);
-  ST.strumKey = a.key;
-  ST.chordName = a.name; ST.chordT = now;
-  BODY.strAmp = vel; BODY.strT = now;
-  faiscas(pt.x, pt.y, Math.round(8 + vel * 16), vel);
-  ST.flash = Math.max(ST.flash, .45 + vel * .55);
-  ST.energy = clamp(ST.energy + .03 + vel * .03);
+  let a;
+  if (ST.mode === "riff"){
+    // the riff never runs ahead of the band: strokes closer together than ~a 16th note repeat the chord as a chug
+    if (pausa){ ST.riffPos = -1; if (ST.riffNext){ ST.riffId = ST.riffNext; ST.riffNext = null; } }
+    if (ST.riffPos < 0 || now - ST.lastRiffAdv >= 170){
+      ST.riffPos++; ST.lastRiffAdv = now;
+      if (ST.riffPos % 4 === 0) ST.riffKey = NECK.riff[ST.riffEstavel].key;   // the band changes key on the one
+      if (ST.riffPos % 16 === 0 && ST.riffNext){ ST.riffId = ST.riffNext; ST.riffNext = null; }   // and changes riff when it comes round
+      mute *= .6;
+    } else mute = Math.max(mute, .6);
+    a = acordeRiff(ST.riffPos);
+  } else a = acordeAtual();
+  const midis = mute > .55 && a.midis.length > 2 ? a.midis.slice(0, 2) : a.midis;
+  tocaNotas(midis, vel, up, { mute, brilho: ST.mode === "solo", vibrato: ST.mode === "solo", isi: ST.isi });
+  ST.legatoVel = vel; ST.lastMute = mute; ST.muteT = now;
+  ST.chordName = a.name; ST.chordT = now - mute * 350;
+  BODY.strAmp = vel * (1 - mute * .6); BODY.strT = now;
+  faiscas(pt.x, pt.y, Math.max(2, Math.round((8 + vel * 16) * (1 - mute * .75))), vel);
+  ST.flash = Math.max(ST.flash, (.45 + vel * .55) * (1 - mute * .5));
+  ST.energy = clamp(ST.energy + (.011 + vel * .011) * (1 - mute * .5));   // the crowd warms up over a song, not in three seconds
   ST.stats.strums++;
+  SHOW.golpe(now, mute, vel);
   checaBis(now);
 }
 function detectaPulo(shMid, now, dt, gap, S){
   if (gap || BODY.baseY === null){ BODY.baseY = shMid.y; BODY.prevShY = shMid.y; return; }
   const vy = (shMid.y - BODY.prevShY) / dt / S; BODY.prevShY = shMid.y;
   const up = (BODY.baseY - shMid.y) / S;
-  if (up > .32 && vy < -1.0 && now - ST.lastJump > 1300) pulo(now);
+  const sobeDePe = SHOW.base ? (SHOW.base - shMid.y) / S : up;   // measured from standing, so getting up off your knees isn't a jump
+  if (up > .32 && sobeDePe > .22 && vy < -1.0 && now - ST.lastJump > 1300) pulo(now);
   BODY.baseY += (shMid.y - BODY.baseY) * (up < .15 ? .04 : .005);
 }
 function pulo(now){
   initAudio();
   ST.lastJump = now; ST.stats.jumps++;
   let a = acordeAtual();
-  if (ST.mode === "solo") a = { name: nomeNota(a.key) + "5", midis: voicing(a.key - 12), key: a.key };   // the big hit follows the neck too
-  playStrum(a.midis.concat([a.midis[0] + 19]), 1, false);
-  ST.strumKey = a.key; ST.lastStrumHit = now;
+  // the big hit: in the solo, a low E5 with your note on top; otherwise the chord with a high fifth
+  if (ST.mode === "solo") a = { name: "E5", midis: voicing(40).concat([a.key]) };
+  else a = { name: a.name, midis: a.midis.concat([a.midis[0] + 19]) };
+  tocaNotas(a.midis, 1, false, {});
+  ST.lastStrumHit = now; ST.legatoVel = 0;
   ST.chordName = a.name; ST.chordT = now;
   kick(AC.currentTime, 1.2); crash(AC.currentTime, 1);
-  pyro(); faixa("JUMP!");
+  pyro();
+  SHOW.pulo(now);
   BODY.strAmp = 1; BODY.strT = now; ST.flash = 1;
-  ST.energy = clamp(ST.energy + .15);
+  ST.energy = clamp(ST.energy + .1);
   if (ST.energy > .45) cheer();
   checaBis(now);
 }
@@ -446,44 +592,293 @@ function detectaCabecada(nose, shMid, now, dt, gap, S){
       ST.lastBang = now;
       if (AC){ hat(AC.currentTime, .9, true); }
       ST.flash = Math.max(ST.flash, .3);
-      ST.energy = clamp(ST.energy + .01);
+      ST.energy = clamp(ST.energy + .008);
+      SHOW.bang(now);
     }
   }
   BODY.prevRel = rel;
 }
 function checaBis(now){
-  if (ST.energy >= 1 && now - ST.encoreT > 6000){
-    ST.encoreT = now; ST.energy = .55;
+  if (ST.energy >= 1 && now - ST.encoreT > 30000){   // the big one: rare, so it means something
+    ST.encoreT = now; ST.energy = .35;
+    SHOW.pts += 1000; if (SHOW.set){ SHOW.set.feitos.add("encore"); SHOW.set.pts += 1000; SHOW.set.melhor = SHOW.set.melhor || "ENCORE!"; }
     cheer(); if (AC) crash(AC.currentTime, 1);
     pyro(); setTimeout(pyro, 400); setTimeout(pyro, 800);
     confete();
   }
 }
-function faixa(txt){ ST.banner = { txt, t0: performance.now() }; }
+
+/* ═════════════ the show: callouts, styles, and a score at the end of every set ═════════════
+   Pull off a trick and the screen calls it out; play long enough and the band picks up your style;
+   stop for a few seconds (or end a recording) and the judges give the set a score out of 10. */
+const COR = { amber: [255, 179, 71], pink: [255, 61, 127], cyan: [83, 224, 255], lime: [190, 255, 90], violet: [190, 140, 255] };
+const ESTILOS = {
+  "ROCK":         { sub: "classic", riff: "rock", cor: "amber" },
+  "THRASH METAL": { sub: "the neighbours are calling the cops", riff: "thrash", cor: "cyan" },
+  "PUNK ROCK":    { sub: "three chords and the truth", riff: "punk", cor: "lime" },
+  "STADIUM ROCK": { sub: "lighters up!", riff: "anthem", cor: "amber" },
+  "DOOM":         { sub: "slow… and… heavy", riff: "anthem", cor: "violet" },
+  "BLUES ROCK":   { sub: "feel every note", riff: null, cor: "violet" },
+  "SHRED":        { sub: "fingers on fire", riff: null, cor: "cyan" },
+};
+const SHOW = {
+  fila: [], banner: null, cool: {}, golpes: [], bangs: [], jumps: [], winds: [], runs: [], hammers: [], legato: 0, tremIni: 0,
+  estilo: "ROCK", cand: null, candT: 0, avaliaT: 0, set: null, card: null, cardAt: 0, pts: 0, nSet: 0, log: [],
+  skyT: 0, perto: 0, sBase: 0, sT: 0, joelho: 0, base: 0, tStance: 0,
+  golpe(now, mute, vel){
+    const st = this.noSet(now);
+    this.legato = 0;   // a pick ends the legato chain
+    st.strokes++; if (mute > .5) st.chugs++;
+    st.pos.add(ST.mode + ST.pos[ST.mode]); st.modos.add(ST.mode);
+    if (st.modos.size === 3) grito("triple-" + this.nSet, "TRIPLE THREAT!", "riff · power chords · solo", "violet", 600, 1e9, now);
+    this.golpes.push({ t: now, mute, vel }); while (this.golpes.length && now - this.golpes[0].t > 8000) this.golpes.shift();
+    const p = Math.round(8 + vel * 14 * (1 - mute * .5)); this.pts += p; st.pts += p;
+    // groove: how steadily the strokes land against the drums' eighth notes (any steady delay is fine)
+    if (rodando && AC && ST.isi === 0 || (rodando && AC && ST.isi >= .18)){
+      const ph = (((AC.currentTime - DRUM.t0) / STEP) % 1 + 1) % 1 * TAU;
+      st.fases.push(ph); if (st.fases.length > 48) st.fases.shift();
+      const n = Math.min(16, st.fases.length);
+      if (n >= 16){
+        let cx = 0, cy = 0; for (const f of st.fases.slice(-16)){ cx += Math.cos(f); cy += Math.sin(f); }
+        const R = Math.hypot(cx, cy) / 16; st.grooveMax = Math.max(st.grooveMax, R);
+        if (R > .68) grito("groove", "LOCKED IN THE GROOVE!", "the drummer approves", "lime", 700, 25000, now);
+      }
+    }
+  },
+  noSet(now){
+    if (!this.set || now - this.set.ult > 5000){
+      const nova = this.nSet === 0 || this.cardAt === -1;
+      this.nSet++; this.cardAt = 0; this.card = null;
+      this.set = { t0: now, ult: now, strokes: 0, chugs: 0, jumps: 0, winds: 0, bangs: 0, tremS: 0, pos: new Set(), modos: new Set(),
+        feitos: new Set(), estilos: new Set(), pts: 0, melhor: null, melhorPts: 0, fases: [], grooveMax: 0 };
+      if (nova) grito("start", this.nSet === 1 ? "LET'S ROCK!" : "SET " + this.nSet + "!", this.nSet === 1 ? "make some noise" : "back for more", "pink", 0, 0, now);
+    }
+    this.set.ult = now;
+    return this.set;
+  },
+  pulo(now){
+    this.jumps.push(now); this.jumps = this.jumps.filter(x => now - x < 8000);
+    if (this.set){ this.set.jumps++; if (now - this.set.ult > 1200 && now - this.set.t0 > 10000){ grito("finish", "BIG FINISH!", "and that's the show", "pink", 800, 0, now); this.cardAt = now + 1800; return; } }
+    const r4 = this.jumps.filter(x => now - x < 4000).length;
+    if (this.jumps.length >= 3 && grito("kanga", "KANGAROO MODE!", "three jumps, zero chill", "lime", 700, 20000, now)) return;
+    if (r4 >= 2 && grito("djump", "DOUBLE JUMP!", "gravity is optional", "lime", 400, 10000, now)) return;
+    grito("jump", "JUMP!", "", "amber", 250, 0, now);
+  },
+  bang(now){
+    this.bangs.push(now); this.bangs = this.bangs.filter(x => now - x < 3000);
+    if (this.set) this.set.bangs++;
+    if (this.bangs.length >= 5) grito("bang", "HEADBANGER!", "neck brace not included", "pink", 500, 12000, now);
+  },
+  corrida(now){   // the fret hand runs up and down the neck while playing
+    if (ST.mode === "riff" || now - ST.lastStrum > 1500) return;
+    this.runs.push(now); this.runs = this.runs.filter(x => now - x < 2000);
+    if (this.runs.length >= 5) grito("run", "FRETBOARD RUN!", "up and down the neck", "violet", 400, 12000, now);
+  },
+  hammer(now){
+    this.hammers.push(now); this.hammers = this.hammers.filter(x => now - x < 6000);
+    if (++this.legato === 5) grito("legato", "LEGATO LEGEND!", "no pick needed", "violet", 500, 15000, now);
+  },
+  tamanho(sN, t){   // leaning into the camera
+    const dt = this.sT ? clamp((t - this.sT) / 1000, 0, .5) : 0; this.sT = t;
+    if (!this.sBase) this.sBase = sN;
+    this.sNow = sN;
+    if (sN > this.sBase * 1.5){ this.perto += dt; if (this.perto > .35) grito("face", "IN YOUR FACE!", "face melter", "pink", 600, 15000); }
+    else { this.perto = 0; this.sBase += (sN - this.sBase) * (1 - Math.exp(-dt / 5)); }
+  },
+  corpo(P, now, S, shMid, dt, gap){   // knee drops and wide power stances, while playing
+    if (gap || !this.base) this.base = shMid.y;
+    const baixo = (shMid.y - this.base) / S, tocando = now - ST.lastStrum < 2000;
+    // walking toward or away from the camera also moves the shoulders: only count a drop at the same distance,
+    // and when the knees are in view they must really be bent
+    const mesmaDist = !this.sBase || !this.sNow || Math.abs(this.sNow / this.sBase - 1) < .22;
+    const hipY = (P.lHip.y + P.rHip.y) / 2, kneeY = (P.lKn.y + P.rKn.y) / 2;
+    const joelhosOk = !(P.lKn.v > .5 && P.rKn.v > .5) || (kneeY - hipY) / S < .75;
+    if (Math.abs(baixo) < .2 || !mesmaDist) this.base += (shMid.y - this.base) * (mesmaDist ? .02 : .2);
+    if (baixo > .55 && tocando && mesmaDist && joelhosOk){ if (++this.joelho >= 10) grito("knees", "ON YOUR KNEES!", "the solo of your life", "violet", 500, 15000, now); }
+    else this.joelho = 0;
+    if (P.lKn.v > .5 && P.rKn.v > .5 && dist(P.lKn, P.rKn) > 1.35 * S && tocando){ this.tStance += dt; if (this.tStance > 1) grito("stance", "POWER STANCE!", "feet planted, amp cranked", "lime", 300, 20000, now); }
+    else this.tStance = 0;
+  },
+  tick(now, dt){
+    if (ST.armUp > .85){ this.skyT += dt; if (this.skyT > 1.5) grito("sky", "ROCK GOD POSE!", "guitar to the sky", "amber", 500, 15000, now); } else this.skyT = 0;
+    if (now - this.avaliaT > 500){ this.avaliaT = now; this.avaliaEstilo(now); }
+    const st = this.set;
+    if (st && !this.card){
+      if ((this.cardAt > 0 && now > this.cardAt) || (now - st.ult > 4500 && st.ult - st.t0 > 12000)) this.mostraCard(now);
+      else if (now - st.ult > 5000) this.set = null;   // too short to score: forget it quietly
+    }
+    if (this.card && now - this.card.t0 > 7500) this.card = null;
+  },
+  avaliaEstilo(now){
+    const G = this.golpes.filter(g => now - g.t < 6000);
+    if (G.length < 6 || now - ST.lastStrum > 2500) return;
+    const rate = G.length / 6, mute = G.reduce((a, g) => a + g.mute, 0) / G.length;
+    let e;
+    if (ST.mode === "solo") e = rate >= 5 || this.hammers.filter(x => now - x < 6000).length >= 6 ? "SHRED" : "BLUES ROCK";
+    else if (rate >= 5.5 && mute >= .5) e = "THRASH METAL";
+    else if (rate >= 3.2 && mute < .5) e = "PUNK ROCK";
+    else if (rate < 1.4 && mute < .3) e = "DOOM";
+    else if (rate < 3.2 && mute < .35) e = "STADIUM ROCK";
+    else e = "ROCK";
+    if (e === this.estilo){ this.cand = null; return; }
+    if (this.cand !== e){ this.cand = e; this.candT = now; return; }
+    if (now - this.candT < 3000) return;    // a style has to last a few seconds before the band follows
+    this.estilo = e; this.cand = null;
+    const E = ESTILOS[e];
+    if (this.set) this.set.estilos.add(e);
+    if (E.riff && E.riff !== ST.riffId) ST.riffNext = E.riff;
+    grito("estilo-" + e, e + "!", E.sub, E.cor, 300, 20000, now);
+  },
+  nota(st){
+    const dur = Math.max(1, (st.ult - st.t0) / 1000);
+    let g = 4.2;
+    g += Math.min(1.5, st.strokes / dur / 2.4 * 1.5);          // keep playing
+    g += Math.min(1.6, st.feitos.size * .27);                    // tricks pulled off
+    g += Math.min(.8, st.estilos.size * .3);                     // styles visited
+    g += Math.min(.7, st.pos.size / 9 * .7);                     // how much of the neck you used
+    g += Math.min(.5, (st.modos.size - 1) * .25);                // riff, power chords, solo
+    g += clamp((st.grooveMax - .3) / .45) * .7;                  // timing with the drums
+    return Math.round(Math.min(10, g) * 10) / 10;
+  },
+  mostraCard(now){
+    const st = this.set; this.set = null; this.cardAt = -1;
+    if (!st || st.strokes < 8) return;
+    const g = this.nota(st);
+    const rank = g >= 9.7 ? "ROCK GOD" : g >= 9 ? "ARENA LEGEND" : g >= 8 ? "HEADLINER" : g >= 6.5 ? "OPENING ACT" : g >= 5 ? "BAR GIG" : "GARAGE BAND";
+    const itens = [st.strokes + " strums"];
+    if (st.tremS > 1) itens.push(Math.round(st.tremS) + " s of tremolo");
+    if (st.jumps) itens.push(st.jumps + (st.jumps > 1 ? " jumps" : " jump"));
+    if (st.bangs) itens.push(st.bangs + (st.bangs > 1 ? " headbangs" : " headbang"));
+    if (st.winds) itens.push(st.winds + (st.winds > 1 ? " windmills" : " windmill"));
+    const linhas = [itens.slice(0, 4).join(" · ")];
+    if (st.estilos.size) linhas.push("style: " + [...st.estilos].slice(0, 3).join(" · "));
+    if (st.melhor) linhas.push("best moment: " + st.melhor);
+    linhas.push(st.pts.toLocaleString("en-US") + " pts");
+    this.card = { t0: now, g, rank, linhas };
+    this.fila = []; this.banner = null;
+    cheer(); if (AC) crash(AC.currentTime, .8);
+  },
+};
+function grito(id, txt, sub, cor, pts, cd, now = performance.now()){
+  if (now - (SHOW.cool[id] === undefined ? -1e12 : SHOW.cool[id]) < cd) return false;
+  SHOW.cool[id] = now;
+  SHOW.log.push(txt); if (SHOW.log.length > 200) SHOW.log.shift();
+  if (SHOW.fila.length < 3) SHOW.fila.push({ txt, sub, cor: COR[cor] || COR.amber, pts });
+  SHOW.pts += pts || 0;
+  const st = SHOW.set;
+  if (st && id !== "start" && !id.startsWith("estilo")){
+    st.feitos.add(id.replace(/-\d+$/, "")); st.pts += pts || 0;
+    if ((pts || 0) > st.melhorPts){ st.melhor = txt; st.melhorPts = pts; }
+  }
+  if (pts) ST.energy = clamp(ST.energy + .03);
+  return true;
+}
+function faixa(txt){ grito("x-" + txt, txt, "", "amber", 100, 0); }
 
 /* ═════════════ camera + MediaPipe Pose ═════════════ */
 const video = $("video");
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404";
-const LM = { nose: 0, lSh: 11, rSh: 12, lEl: 13, rEl: 14, lWr: 15, rWr: 16, lHip: 23, rHip: 24, lKn: 25, rKn: 26, lAn: 27, rAn: 28 };
+/* In this program "l" always means the left of the SCREEN (the mirror view you see).
+   The tracker names body parts its own way — on a mirrored selfie picture its "left" shows up on
+   the right of the screen — so we don't trust the names: the shoulders decide which side is which
+   (they never cross), and the guitar always goes to the right hand. */
+const LM_A = { nose: 0, lSh: 11, rSh: 12, lEl: 13, rEl: 14, lWr: 15, rWr: 16, lHip: 23, rHip: 24, lKn: 25, rKn: 26, lAn: 27, rAn: 28 };
+const LM_B = { nose: 0, lSh: 12, rSh: 11, lEl: 14, rEl: 13, lWr: 16, rWr: 15, lHip: 24, rHip: 23, lKn: 26, rKn: 25, lAn: 28, rAn: 27 };
+const LADO = { v: -1, n: 0 };   // -1 not known yet · 0: the tracker's 11 is on the screen's left · 1: it's on the right
+function ladoDaTela(lm){
+  const dx = lm[12].x - lm[11].x;
+  if (Math.abs(dx) < .03) return;          // side-on to the camera: keep what we had
+  const v = dx > 0 ? 0 : 1;
+  if (LADO.v === -1){ LADO.v = v; return; }
+  if (v === LADO.v){ LADO.n = 0; return; }
+  if (++LADO.n > 10){ LADO.v = v; LADO.n = 0; zeraFiltros(); BODY.prevT = 0; BODY.tr.prevP = null; }   // turned around for real
+}
 function paraTela(p){
   const vw = video.videoWidth || 640, vh = video.videoHeight || 480;
   const va = vw / vh, sa = W / H;
   let x = p.x, y = p.y;
-  if (VERT){   // vertical: the camera picture is zoomed so its width spans 1.6 screens, centred a bit above the middle
-    const Z = 1.6, vwS = W * Z, vhS = vwS / va;
-    return { x: (x - .5) * vwS + W / 2, y: (y - .5) * vhS + H * .47 };
-  }
+  if (VERT) return { x: x * W, y: y * W / va };   // vertical: raw picture space; enquadra() frames it
   if (sa > va){ const vis = va / sa; y = (y - .5) / vis + .5; }
   else { const vis = sa / va; x = (x - .5) / vis + .5; }
   return { x: x * W, y: y * H };
 }
-function onPose(res){
+/* 9:16: a virtual camera operator keeps you centred and at a good size. It follows slowly, so a
+   jump still looks like a jump; coming up to the camera makes you bigger, but only up to a point
+   (it used to turn the guitar into a giant). */
+const QUADRO = { ok: false, t: 0, cx: 0, cy: 0, s: 1 };
+function enquadra(P, t){
+  const sh = mid(P.lSh, P.rSh), hv = P.lHip.v > .45 && P.rHip.v > .45, hp = hv ? mid(P.lHip, P.rHip) : null;
+  const sRaw = Math.max(dist(P.lSh, P.rSh), hp ? dist(sh, hp) * .62 : 0, 8);
+  const c = hp ? { x: (sh.x + hp.x) / 2, y: (sh.y + hp.y) / 2 } : { x: sh.x, y: sh.y + .78 * sRaw };
+  const dt = QUADRO.t ? (t - QUADRO.t) / 1000 : 1; QUADRO.t = t;
+  if (!QUADRO.ok || dt > .8 || dt < 0){ QUADRO.ok = true; QUADRO.cx = c.x; QUADRO.cy = c.y; QUADRO.s = sRaw; }
+  else {
+    QUADRO.cx += (c.x - QUADRO.cx) * (1 - Math.exp(-dt / .9));
+    QUADRO.cy += (c.y - QUADRO.cy) * (1 - Math.exp(-dt / 1.6));
+    QUADRO.s += (sRaw - QUADRO.s) * (1 - Math.exp(-dt / 2.2));
+  }
+  const alvo = W * .2;
+  let k = alvo / QUADRO.s;
+  if (sRaw * k > alvo * 1.5) k = alvo * 1.5 / sRaw;
+  for (const key in P){ const p = P[key]; p.x = (p.x - QUADRO.cx) * k + W * .5; p.y = (p.y - QUADRO.cy) * k + H * .5; }
+}
+/* Landmark smoothing made for an instrument (a "one euro" filter): steady when you hold still,
+   almost no delay when you move fast. MediaPipe's own smoothing is off — it was lagging the
+   strumming hand and swallowing small, fast strokes. */
+function OneEuro(minCut, beta){ this.mc = minCut; this.b = beta; this.t = null; this.x = 0; this.dx = 0; }
+OneEuro.prototype.f = function(x, t){
+  if (this.t === null || t - this.t > 400){ this.t = t; this.x = x; this.dx = 0; return x; }
+  const dt = Math.max(.001, (t - this.t) / 1000); this.t = t;
+  const al = c => 1 / (1 + 1 / (TAU * c * dt));
+  this.dx += al(1.2) * ((x - this.x) / dt - this.dx);
+  this.x += al(this.mc + this.b * Math.abs(this.dx)) * (x - this.x);
+  return this.x;
+};
+const FILT = {};
+// wrist + pinky + index: the middle of the hand, which flicks more than the wrist (same side rule as above)
+const MAOS_A = { lHa: [15, 17, 19], rHa: [16, 18, 20] }, MAOS_B = { lHa: [16, 18, 20], rHa: [15, 17, 19] };
+function filtra(nome, x, y, t, mao){
+  const f = FILT[nome] || (FILT[nome] = mao ? [new OneEuro(2, 40), new OneEuro(2, 40)] : [new OneEuro(1, 15), new OneEuro(1, 15)]);
+  return { x: f[0].f(x, t), y: f[1].f(y, t) };
+}
+const zeraFiltros = () => { for (const k in FILT) delete FILT[k]; };
+let FRAME_T = 0;
+const FPS = { n: 0, t0: 0, v: 0, lentos: 0, modelo: 1 };
+function onPose(res, tTeste){
   if (ST.input !== "camera") return;
   const lm = res && res.poseLandmarks;
   if (!lm) return;
+  const t = tTeste || FRAME_T || performance.now();
+  const vis = q => q.visibility === undefined ? 1 : q.visibility;
   const P = {};
-  for (const k in LM){ const q = lm[LM[k]]; const s = paraTela(q); P[k] = { x: s.x, y: s.y, v: q.visibility === undefined ? 1 : q.visibility }; }
-  processPose(P, performance.now(), false);
+  ladoDaTela(lm);
+  const LM = LADO.v === 1 ? LM_B : LM_A, MAOS = LADO.v === 1 ? MAOS_B : MAOS_A;
+  for (const k in LM){ const q = lm[LM[k]], f = paraTela(filtra(k, q.x, q.y, t)); P[k] = { x: f.x, y: f.y, v: vis(q) }; }
+  for (const k in MAOS){
+    let x = 0, y = 0, v = 0;
+    for (const i of MAOS[k]){ x += lm[i].x; y += lm[i].y; v = Math.max(v, vis(lm[i])); }
+    const f = paraTela(filtra(k, x / 3, y / 3, t, true));
+    P[k] = { x: f.x, y: f.y, v };
+  }
+  // the hips again, filtered exactly like the hands, so a body that moves as a whole cancels out
+  const hx = (lm[23].x + lm[24].x) / 2, hy = (lm[23].y + lm[24].y) / 2, fr = paraTela(filtra("ref", hx, hy, t, true));
+  P.ref = { x: fr.x, y: fr.y, v: Math.min(vis(lm[23]), vis(lm[24])) };
+  SHOW.tamanho(Math.hypot(lm[11].x - lm[12].x, (lm[11].y - lm[12].y) * .75), t);
+  if (VERT) enquadra(P, t);
+  processPose(P, t, false);
+  medeFps(t);
+}
+/* how many body readings per second we get — fast strumming needs as many as possible; on a slow
+   computer we switch to the lighter tracking model, which runs about twice as fast */
+function medeFps(t){
+  FPS.n++;
+  if (!FPS.t0){ FPS.t0 = t; return; }
+  if (t - FPS.t0 < 1000) return;
+  FPS.v = FPS.n * 1000 / (t - FPS.t0); FPS.n = 0; FPS.t0 = t;
+  estado("camera · " + Math.round(FPS.v) + " fps" + (FPS.modelo === 0 ? " · fast tracking" : ""));
+  if (pose && FPS.modelo === 1 && FPS.v < 19){
+    if (++FPS.lentos >= 4){ FPS.modelo = 0; try { pose.setOptions({ modelComplexity: 0 }); } catch(e){} }
+  } else FPS.lentos = 0;
 }
 let pose = null, enviando = false, camOn = false;
 function carrega(src, ms){
@@ -493,33 +888,42 @@ function carrega(src, ms){
     s.src = src; document.head.appendChild(s);
   });
 }
-async function bomba(){
+/* one reading per new camera frame, stamped with the moment the frame was captured
+   (so the hand's speed is measured from real frame times, not from when the answer arrived) */
+function bomba(){
+  if (!camOn) return;
+  if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(quadro);
+  else requestAnimationFrame(t => quadro(t));
+}
+async function quadro(now, meta){
   if (!camOn) return;
   if (!enviando && video.readyState >= 2 && pose){
     enviando = true;
+    const ct = meta && meta.captureTime;
+    FRAME_T = ct && Math.abs(ct - now) < 500 ? ct : now;
     const to = setTimeout(() => { enviando = false; }, 2000);
     try { await pose.send({ image: video }); } catch(e){}
     clearTimeout(to); enviando = false;
   }
-  requestAnimationFrame(bomba);
+  bomba();
 }
 const estado = t => { $("state").textContent = "● " + t; };
 async function ligaCamera(){
   initAudio();
   estado("opening the camera…");
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" }, audio: false });
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 60 }, facingMode: "user" }, audio: false });
     video.srcObject = stream; await video.play();
     $("intro").style.display = "none";
     estado("loading body tracking…");
     if (!window.Pose){ const ok = await carrega(MP + "/pose.js", 20000); if (!ok || !window.Pose) throw new Error("mediapipe"); }
     if (!pose){
       pose = new window.Pose({ locateFile: f => MP + "/" + f });
-      pose.setOptions({ modelComplexity: 1, smoothLandmarks: true, enableSegmentation: false, selfieMode: true, minDetectionConfidence: .5, minTrackingConfidence: .5 });
+      pose.setOptions({ modelComplexity: 1, smoothLandmarks: false, enableSegmentation: false, selfieMode: true, minDetectionConfidence: .5, minTrackingConfidence: .5 });
       pose.onResults(onPose);
       await pose.initialize();
     }
-    camOn = true; ST.input = "camera"; BODY.ok = false; BODY.prevT = 0; BODY.prevSd = null; estado("camera");
+    camOn = true; ST.input = "camera"; BODY.ok = false; BODY.prevT = 0; BODY.tr.prevP = null; zeraFiltros(); FPS.t0 = 0; LADO.v = -1; estado("camera");
     video.style.display = "block";
     $("bCam").textContent = "use mouse";
     bomba();
@@ -534,7 +938,7 @@ async function ligaCamera(){
 }
 function usaMouse(fecha){
   initAudio();
-  camOn = false; ST.input = "mouse"; BODY.ok = false; BODY.prevT = 0; BODY.prevSd = null; estado("mouse");
+  camOn = false; ST.input = "mouse"; BODY.ok = false; BODY.prevT = 0; BODY.tr.prevP = null; estado("mouse");
   video.style.display = "none";
   $("bCam").textContent = "use camera";
   if (fecha !== false) $("intro").style.display = "none";
@@ -555,15 +959,17 @@ function poseFalsa(now){
     lAn: p(cx - .48 * S, hipY + 1.9 * S), rAn: p(cx + .48 * S, hipY + 1.9 * S),
   };
   const bc = { x: cx + .12 * S, y: hipY - .32 * S }, d = norm(-.93, -.33);
-  P.lWr = ST.keyArmUp ? p(cx - .75 * S, shY - 1.35 * S) : p(bc.x + d.x * S * (.8 + ST.mouseFret * 1.4), bc.y + d.y * S * (.8 + ST.mouseFret * 1.4));
+  P.lWr = ST.keyArmUp ? p(cx - .75 * S, shY - 1.35 * S) : p(bc.x + d.x * S * (NECK_NEAR + ST.mouseFret * (NECK_FAR - NECK_NEAR)), bc.y + d.y * S * (NECK_NEAR + ST.mouseFret * (NECK_FAR - NECK_NEAR)));
   P.rWr = mouse.dentro ? p(mouse.x, mouse.y) : p(bc.x + .35 * S, bc.y - .5 * S);
   P.lEl = p((P.lSh.x + P.lWr.x) / 2 - .1 * S, (P.lSh.y + P.lWr.y) / 2 + .3 * S);
   P.rEl = p((P.rSh.x + P.rWr.x) / 2 + .3 * S, (P.rSh.y + P.rWr.y) / 2 + .15 * S);
+  P.lHa = P.lWr; P.rHa = P.rWr;
   processPose(P, now, true);
 }
+const fretNaZona = i => clamp((centroZona(ST.mode, i) - NECK_NEAR) / (NECK_FAR - NECK_NEAR));
 function fretPorTecla(k){
-  const L = NECK[ST.mode], i = Math.min(L.length - 1, Math.round(k * (L.length - 1) / 8));
-  ST.mouseFret = clamp((posCoord(L[i]) - NECK_NEAR) / (NECK_FAR - NECK_NEAR));
+  const n = NECK[ST.mode].length;
+  ST.mouseFret = fretNaZona(Math.min(n - 1, Math.round(k * (n - 1) / 8)));
 }
 cv.addEventListener("pointermove", e => { const r = cv.getBoundingClientRect(); mouse.x = (e.clientX - r.left) * W / r.width; mouse.y = (e.clientY - r.top) * H / r.height; mouse.dentro = true; });
 cv.addEventListener("pointerleave", () => { mouse.dentro = false; });
@@ -578,7 +984,7 @@ addEventListener("keydown", e => {
   else if (e.key === "ArrowLeft" || e.key === "ArrowRight"){
     // one position per press, toward the headstock (←, lower) or toward the body (→, higher)
     const L = NECK[ST.mode], i = clamp(ST.pos[ST.mode] + (e.key === "ArrowRight" ? 1 : -1), 0, L.length - 1);
-    ST.mouseFret = clamp((posCoord(L[i]) - NECK_NEAR) / (NECK_FAR - NECK_NEAR));
+    ST.mouseFret = fretNaZona(i);
   }
   else if (e.key === "ArrowUp"){ ST.keyArmUp = true; e.preventDefault(); }
   else if (e.code === "Space"){ e.preventDefault(); if (performance.now() - ST.lastJump > 700){ ST.jumpT = performance.now(); pulo(performance.now()); } }
@@ -764,33 +1170,32 @@ function desenhaGuitarra(t, now, flash){
     const a = pt(u, -.2), b = pt(u, .2);
     ctx.strokeStyle = "#e8d8ff"; ctx.lineWidth = Math.max(3, S * .07); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
   }
-  // neck, frets and headstock — real fret spacing, the same map the music uses
-  const L = Math.max(BODY.len / S + .15, NECK_FAR + .12), nw = .07, lado = d.x < 0 ? -1 : 1;
-  const nut = trasteCoord(0) + .03;
+  // neck, frets and headstock: one fret space per position — the same map the music uses
+  const Z = ZONAS[ST.mode], Q = NECK[ST.mode], cur = ST.pos[ST.mode], up = ST.armUpTarget;
+  const L = Math.max(BODY.len / S + .15, NECK_FAR + .14), nw = .07, lado = d.x < 0 ? -1 : 1;
   const n0 = pt(.3, 0), n1 = pt(L, 0);
   ctx.strokeStyle = "#5a3a20"; ctx.lineWidth = nw * 2 * S; ctx.lineCap = "butt";
   ctx.beginPath(); ctx.moveTo(n0.x, n0.y); ctx.lineTo(n1.x, n1.y); ctx.stroke();
-  const Q = NECK[ST.mode], atual = Q[ST.pos[ST.mode]], up = ST.armUpTarget;
-  // the lit window: the fret space under the fret hand
-  if (!up){
-    const f = atual.fret, ua = f === 0 ? nut + .06 : trasteCoord(f - 1), ub = f === 0 ? nut - .02 : trasteCoord(f);
-    const sl = clamp(1 - (now - ST.slideT) / 350);
+  if (!up){   // the fret space under the fret hand lights up
+    const z = Z[cur], sl = clamp(1 - (now - ST.slideT) / 350);
+    const za = cur === 0 ? Math.max(z.a, (BODY.neckPos || 0) + .05) : z.a;   // past the nut, the lit space follows the hand
     ctx.save(); ctx.globalCompositeOperation = "lighter";
-    ctx.strokeStyle = "rgba(255,179,71," + (.35 + sl * .4 + flash * .2) + ")"; ctx.lineWidth = nw * 2 * S;
-    const a = pt(ua, 0), b = pt(ub, 0); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    ctx.strokeStyle = "rgba(255,179,71," + (.32 + sl * .4 + flash * .2) + ")"; ctx.lineWidth = nw * 2 * S;
+    const a = pt(za - .012, 0), b = pt(z.b + .012, 0); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
     ctx.restore();
   }
-  for (let k = 0; k <= 12; k++){
-    const u = k === 0 ? nut : trasteCoord(k);
-    ctx.strokeStyle = k === 0 ? "#f3ead8" : "#c9b48a"; ctx.lineWidth = k === 0 ? 3 : 1.2;
+  for (let i = 0; i <= Z.length; i++){
+    const u = i === 0 ? Z[0].a : Z[i - 1].b;
+    ctx.strokeStyle = i === 0 ? "#f3ead8" : "#c9b48a"; ctx.lineWidth = i === 0 ? 3 : 1.2;
     const a = pt(u, -nw), b = pt(u, nw); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
   }
-  // inlay dots, like a real fretboard (3, 5, 7, 9 and the double at 12)
+  // inlay dots where a real guitar has them (3, 5, 7, 9 and the double at 12)
   ctx.fillStyle = "rgba(243,234,216,.75)";
-  for (const k of [3, 5, 7, 9, 12]){
-    const u = (trasteCoord(k - 1) + trasteCoord(k)) / 2, r = Math.max(1.5, S * .018);
-    for (const v of k === 12 ? [-.035, .035] : [0]){ const p = pt(u, v); ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fill(); }
-  }
+  Q.forEach((q, i) => {
+    if (![3, 5, 7, 9, 12].includes(q.fret)) return;
+    const r = Math.max(1.5, S * .018);
+    for (const v of q.fret === 12 ? [-.035, .035] : [0]){ const p = pt(Z[i].c, v); ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fill(); }
+  });
   ctx.fillStyle = "#3a0a24"; ctx.strokeStyle = rgb([255, 120, 170], .9); ctx.lineWidth = 2;
   ctx.beginPath();
   [[L, -.09], [L + .5, -.16], [L + .55, .02], [L, .09]].forEach(([u, v], i) => { const p = pt(u, v); i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); });
@@ -800,10 +1205,9 @@ function desenhaGuitarra(t, now, flash){
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     const pequeno = Q.length > 9;
     Q.forEach((q, i) => {
-      const on = q === atual, u = posCoord(q);
-      const p = pt(u, (pequeno && i % 2 ? -.36 : -.24) * lado);
+      const on = i === cur, p = pt(Z[i].c, (pequeno && i % 2 ? -.36 : -.24) * lado);
       ctx.font = (on ? "700 15px " : (pequeno ? "10px " : "11px ")) + FONT;
-      ctx.fillStyle = on ? "#ffb347" : "rgba(220,200,240," + (.3 + .35 * (i / (Q.length - 1))) + ")";
+      ctx.fillStyle = on ? "#ffb347" : "rgba(220,200,240," + (.3 + .35 * (i / Math.max(1, Q.length - 1))) + ")";
       ctx.fillText(q.name, p.x, p.y);
     });
   }
@@ -825,16 +1229,41 @@ function desenhaGuitarra(t, now, flash){
 }
 
 /* ═════════════ heads-up ═════════════ */
+/* the judges' card at the end of a set */
+function desenhaCard(now, big){
+  const c = SHOW.card; if (!c) return;
+  const a = (now - c.t0) / 1000;
+  const al = Math.min(1, a / .3) * (a > 7 ? Math.max(0, (7.5 - a) / .5) : 1);
+  const w = Math.min(W * .88, 520), h = 120 + c.linhas.length * 22 + 80, x = (W - w) / 2, y = VERT ? H * .27 : (H - h) / 2;
+  ctx.save(); ctx.globalAlpha = al;
+  ctx.fillStyle = "rgba(10,6,16,.9)"; rr(x, y, w, h, 16); ctx.fill();
+  ctx.strokeStyle = "rgba(255,61,127,.9)"; ctx.lineWidth = 2; rr(x, y, w, h, 16); ctx.stroke();
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.font = "700 12px " + FONT; ctx.fillStyle = "rgba(220,200,240,.75)"; ctx.fillText("S E T   C O M P L E T E", W / 2, y + 26);
+  const g = c.g * Math.min(1, a / 1.1);   // the score counts up
+  ctx.font = "900 " + Math.round(big * 1.7) + "px " + FONT; ctx.fillStyle = "#ffb347"; ctx.fillText(g.toFixed(1), W / 2, y + 26 + big * 1.05);
+  ctx.font = "700 11px " + FONT; ctx.fillStyle = "rgba(220,200,240,.6)"; ctx.fillText("/ 10", W / 2 + big * 2.15, y + 26 + big * 1.3);
+  ctx.font = "700 " + Math.round(big * .42) + "px " + FONT; ctx.fillStyle = "#fff3e0"; ctx.fillText(c.rank, W / 2, y + 40 + big * 2.05);
+  ctx.font = "12px " + FONT; ctx.fillStyle = "rgba(220,200,240,.85)";
+  c.linhas.forEach((l, i) => ctx.fillText(l, W / 2, y + 60 + big * 2.3 + i * 22));
+  ctx.restore();
+}
 function desenhaHUD(t, now){
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  const big = Math.max(34, Math.min(64, W * .05));
-  const hx = W < 760 ? W / 2 : Math.max(150, W * .2), hy = Math.max(110, H * .2);
+  const big = VERT ? 40 : Math.max(34, Math.min(64, W * .05));
+  const hx = W < 760 ? W / 2 : Math.max(150, W * .2), hy = VERT ? 108 : Math.max(110, H * .2);
   const k = clamp(1 - (now - ST.chordT) / 600);
   ctx.save(); ctx.globalCompositeOperation = "lighter";
   ctx.font = "700 " + (big * (1 + k * .15)) + "px " + FONT;
   ctx.fillStyle = "rgba(255,61,127," + (.25 + k * .4) + ")"; ctx.fillText(ST.chordName, hx + 2, hy + 2);
   ctx.fillStyle = rgb([255, 243, 224], .7 + k * .3); ctx.fillText(ST.chordName, hx, hy);
   ctx.restore();
+  // what the picking hand is doing
+  const tTr = now - ST.tremT, tMu = now - ST.muteT;
+  if (tTr < 450 || (tMu < 450 && ST.lastMute > .5)){
+    ctx.font = "700 10px " + FONT; ctx.fillStyle = tTr < 450 ? "rgba(83,224,255,.95)" : "rgba(83,224,255,.7)";
+    ctx.fillText(tTr < 450 ? "≋ TREMOLO · DOUBLE KICK ≋" : "▮ palm mute", hx, hy - big * .62);
+  }
   let y2 = hy + big * .75;
   {
     const Q = NECK[ST.mode], cur = ST.pos[ST.mode], q = Q[cur];
@@ -854,14 +1283,20 @@ function desenhaHUD(t, now){
     y2 += 32;
   }
   if (ST.mode === "riff"){
+    // the riff: what is playing now and what comes next — a key change waits for the next bar
+    const parado = now - ST.lastStrum > 1500, base = parado ? 0 : Math.max(0, ST.riffPos);
+    const pend = NECK.riff[ST.pos.riff].key, bar = Math.floor(base / 4), volta = Math.floor(base / 16);
     ctx.font = "12px " + FONT;
     for (let i = 0; i < 6; i++){
-      const nm = acordeAtual(i).name;
-      ctx.fillStyle = i === 0 ? "#ffb347" : "rgba(220,200,240," + (.55 - i * .06) + ")";
-      ctx.fillText(nm, hx + (i - 2.5) * 40, y2);
+      const st = base + i, key = !parado && Math.floor(st / 4) === bar ? ST.riffKey : pend;
+      ctx.fillStyle = i === 0 && !parado ? "#ffb347" : "rgba(220,200,240," + (.6 - i * .06) + ")";
+      const rid = !parado && Math.floor(st / 16) === volta ? ST.riffId : ST.riffNext || ST.riffId;
+      ctx.fillText(acordeRiff(st, key, rid).name, hx + (i - 2.5) * 40, y2);
+      if (st % 4 === 3 && i < 5){ ctx.fillStyle = "rgba(220,200,240,.3)"; ctx.fillText("|", hx + (i - 2) * 40, y2); }
     }
-    ctx.fillStyle = "rgba(220,200,240,.4)"; ctx.font = "10px " + FONT;
-    ctx.fillText("next →", hx - 2.5 * 40, y2 + 15);
+    ctx.fillStyle = "rgba(220,200,240,.45)"; ctx.font = "10px " + FONT;
+    const nomeR = RIFFS[ST.riffId].name.toLowerCase() + " riff" + (ST.riffNext ? " → " + RIFFS[ST.riffNext].name.toLowerCase() : "");
+    ctx.fillText(parado ? nomeR + " in " + nomeTom(pend) : pend !== ST.riffKey ? nomeR + " in " + nomeTom(ST.riffKey) + " → " + nomeTom(pend) + " next bar" : nomeR + " in " + nomeTom(ST.riffKey), hx, y2 + 15);
     y2 += 36;
   }
   // crowd meter
@@ -869,24 +1304,40 @@ function desenhaHUD(t, now){
   const nb = 20, cheio = Math.round(ST.energy * nb);
   let barra = ""; for (let i = 0; i < nb; i++) barra += i < cheio ? "|" : ".";
   ctx.fillStyle = ST.energy > .8 ? "#ffb347" : "rgba(220,200,240,.65)";
-  ctx.fillText("CROWD [" + barra + "]", hx, y2);
-  // banners
+  ctx.fillText("CROWD [" + barra + "]  " + SHOW.pts.toLocaleString("en-US") + " pts", hx, y2);
+  ctx.font = "10px " + FONT; ctx.fillStyle = "rgba(220,200,240,.45)";
+  ctx.fillText("the band plays " + SHOW.estilo.toLowerCase(), hx, y2 + 15);
+  // callouts: one at a time, each pops in, tilts a little and floats away
+  const by = VERT ? H * .66 : H * .42;
+  if (!SHOW.banner && SHOW.fila.length) SHOW.banner = Object.assign(SHOW.fila.shift(), { t0: now });
   const bis = (now - ST.encoreT) / 1000;
   if (bis >= 0 && bis < 3.2){
     ctx.save(); ctx.globalCompositeOperation = "lighter";
     ctx.font = "900 " + (big * 1.8 * (1 + .05 * Math.sin(bis * 14))) + "px " + FONT;
-    ctx.fillStyle = "rgba(255,179,71," + (1 - bis / 3.2) + ")"; ctx.fillText("ENCORE!", W / 2, H * .45);
+    ctx.fillStyle = "rgba(255,179,71," + (1 - bis / 3.2) + ")"; ctx.fillText("ENCORE!", W / 2, by);
+    ctx.font = "700 " + Math.round(big * .34) + "px " + FONT; ctx.fillStyle = "rgba(255,243,224," + (1 - bis / 3.2) * .85 + ")";
+    ctx.fillText("the whole crowd is on its feet · +1000", W / 2, by + big * 1.15);
     ctx.restore();
-  } else if (ST.banner){
-    const a = (now - ST.banner.t0) / 1000;
-    if (a < 1){
-      ctx.font = "900 " + (big * 1.1) + "px " + FONT;
-      ctx.fillStyle = "rgba(255,179,71," + (1 - a) + ")"; ctx.fillText(ST.banner.txt, W / 2, H * .42 - a * 30);
-    } else ST.banner = null;
+  } else if (SHOW.banner){
+    const b = SHOW.banner, a = (now - b.t0) / 1000, dur = b.sub ? 1.6 : 1.2;
+    if (a < dur){
+      const pop = a < .12 ? .75 + a / .12 * .35 : 1.1 - Math.min(.1, (a - .12) * .4), al = a < dur - .3 ? 1 : (dur - a) / .3;
+      const tam = big * (b.txt.length > 16 ? .78 : b.txt.length > 11 ? .95 : 1.15);
+      ctx.save(); ctx.translate(W / 2, by - a * 16); ctx.rotate(Math.sin(b.t0 * 1.7) * .05); ctx.scale(pop, pop);
+      ctx.globalCompositeOperation = "lighter";
+      ctx.font = "900 " + tam + "px " + FONT;
+      ctx.fillStyle = "rgba(" + b.cor.join(",") + "," + al * .35 + ")"; ctx.fillText(b.txt, 2, 2);
+      ctx.fillStyle = "rgba(" + b.cor.join(",") + "," + al + ")"; ctx.fillText(b.txt, 0, 0);
+      if (b.sub){ ctx.font = "700 " + Math.round(big * .3) + "px " + FONT; ctx.fillStyle = "rgba(255,243,224," + al * .85 + ")"; ctx.fillText(b.sub, 0, tam * .78); }
+      if (b.pts){ ctx.font = "700 " + Math.round(big * .3) + "px " + FONT; ctx.fillStyle = "rgba(190,255,90," + al + ")"; ctx.fillText("+" + b.pts, 0, -tam * .72); }
+      ctx.restore();
+    } else SHOW.banner = null;
   }
+  desenhaCard(now, big);
   // help
   ctx.font = "12px " + FONT; ctx.fillStyle = "rgba(220,200,240,.6)";
-  if (ST.input === "camera" && now - BODY.seen > 1200){
+  if (SHOW.card){}
+  else if (ST.input === "camera" && now - BODY.seen > 1200){
     ctx.font = "15px " + FONT; ctx.fillStyle = "rgba(255,243,224,.85)";
     ctx.fillText("Step back until the camera sees you from the hips up", W / 2, H * .5);
     ctx.font = "12px " + FONT; ctx.fillStyle = "rgba(220,200,240,.6)";
@@ -894,7 +1345,7 @@ function desenhaHUD(t, now){
   } else if (ST.input === "camera" && BODY.ok && !BODY.hv){
     ctx.fillText("tip: step back a little so the camera sees your hips", W / 2, H * .8);
   } else if (ST.input === "mouse" && !VERT){
-    ctx.fillText("sweep the mouse fast across the guitar body to strum · 1–9, ← → or wheel: slide along the neck (left = low, toward the body = high) · space: jump · hold ↑: guitar to the sky", W / 2, H * .82);
+    ctx.fillText("strum: mouse up and down over the guitar (small fast wiggles = tremolo) · neck: 1–9, ← → or wheel · space: jump · hold ↑: guitar to the sky", W / 2, H * .82);
   }
 }
 
@@ -907,7 +1358,8 @@ function frame(now){
   if (ST.input === "camera" && now - BODY.seen > 600) BODY.ok = false;
   ST.armUp += ((BODY.ok ? ST.armUpTarget : 0) - ST.armUp) * Math.min(1, dt * 3);
   ST.flash = Math.max(ST.flash * Math.exp(-dt * 4), ST.armUp * .5);
-  ST.energy = Math.max(0, ST.energy - dt * .035);
+  ST.energy = Math.max(0, ST.energy - dt * .03);
+  SHOW.tick(now, dt);
   if (AC && fbG){
     const a = acordeAtual(), f = hz((ST.mode === "solo" ? a.midis[0] : a.midis[0] + 24));
     fbOsc.frequency.setTargetAtTime(f, AC.currentTime, .1); fbOsc2.frequency.setTargetAtTime(f * 1.5, AC.currentTime, .1);
@@ -971,8 +1423,8 @@ function escolheFormato(){
   for (const m of op) if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m;
   return "";
 }
-function entraVertical(){ VERT = true; document.body.classList.add("vert"); resize(); BODY.prevT = 0; BODY.prevSd = null; }
-function saiVertical(){ VERT = false; document.body.classList.remove("vert"); resize(); BODY.prevT = 0; BODY.prevSd = null; }
+function entraVertical(){ VERT = true; document.body.classList.add("vert"); resize(); BODY.prevT = 0; BODY.tr.prevP = null; }
+function saiVertical(){ VERT = false; document.body.classList.remove("vert"); resize(); BODY.prevT = 0; BODY.tr.prevP = null; }
 function comecaGravacao(){
   if (!window.MediaRecorder || !cv.captureStream){ alertaRec("This browser can't record the canvas. Try Chrome."); return; }
   initAudio();
@@ -998,10 +1450,18 @@ function gravaDeVerdade(){
   REC.tick = setInterval(() => {
     const s = (performance.now() - REC.t0) / 1000;
     $("bRec").textContent = "■ stop " + Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
-    if (s >= REC.MAX) paraGravacao();
+    if (!REC.fim && s >= REC.MAX - (SHOW.set && SHOW.set.strokes >= 8 ? 3.4 : 0)) paraGravacao();
   }, 250);
 }
 function paraGravacao(){
+  // end the video on the judges' card: show it, keep recording for a few seconds, then stop
+  if (REC.on && !REC.fim && SHOW.set && SHOW.set.strokes >= 8){
+    REC.fim = true; SHOW.mostraCard(performance.now());
+    $("bRec").textContent = "■ the judges are scoring…";
+    REC.timerFim = setTimeout(() => paraGravacao(), 3400);
+    return;
+  }
+  REC.fim = false; clearTimeout(REC.timerFim);
   clearTimeout(REC.timer); clearInterval(REC.tick);
   const b = $("bRec"); b.classList.remove("live"); b.textContent = "● rec 9:16";
   if (REC.on && REC.mr && REC.mr.state !== "inactive"){ REC.on = false; REC.mr.stop(); }
@@ -1032,6 +1492,7 @@ document.querySelectorAll("#bar [data-mode]").forEach(b => b.onclick = () => {
   ST.chordName = acordeAtual().name; ST.chordT = performance.now();
   b.blur();
 });
+$("bHand").onclick = e => { ST.canhoto = !ST.canhoto; e.target.textContent = ST.canhoto ? "left-handed" : "right-handed"; BODY.prevT = 0; BODY.tr.prevP = null; e.target.blur(); };
 $("bDrums").onclick = e => { ST.drums = !ST.drums; e.target.classList.toggle("on", ST.drums); e.target.textContent = ST.drums ? "drums on" : "drums off"; e.target.blur(); };
 $("bCam").onclick = e => { e.target.blur(); if (ST.input === "camera") usaMouse(true); else ligaCamera(); };
 $("bStart").onclick = ligaCamera;
@@ -1039,7 +1500,7 @@ $("bMouse").onclick = () => usaMouse(true);
 addEventListener("resize", resize);
 resize();
 requestAnimationFrame(frame);
-window.__ag = { ST, BODY, REC, entraVertical, saiVertical, camTest: v => { camOn = v; }, onPose, processPose, usaMouse, setInput: m => { ST.input = m; BODY.prevT = 0; BODY.prevSd = null; } };
+window.__ag = { ST, BODY, REC, entraVertical, saiVertical, camTest: v => { camOn = v; }, onPose, processPose, usaMouse, setInput: m => { ST.input = m; BODY.prevT = 0; BODY.tr.prevP = null; zeraFiltros(); }, NECK, ZONAS, LOG, PICK, SHOW, QUADRO };
 })();
 </script>
 </body>
