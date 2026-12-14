@@ -32,9 +32,30 @@ body.vert #video,body.vert #stats,body.vert #bHand{display:none!important}
 #back{position:fixed;top:14px;left:16px;font-size:11px;color:var(--soft);letter-spacing:.04em;z-index:3}
 #stats{position:fixed;left:16px;bottom:12px;font-size:10.5px;color:var(--soft);z-index:3;pointer-events:none;line-height:1.7}
 #stats b{color:var(--hi);font-weight:400;margin:0 14px 0 6px}
-#intro{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:5;
+#intro{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:5;overflow-y:auto;
   background:radial-gradient(ellipse at 50% 40%,rgba(120,20,70,.35),rgba(7,4,12,.94) 62%)}
-#intro .box{max-width:520px;padding:0 20px}
+#intro .box{max-width:560px;padding:24px 20px;margin:auto}
+#intro .pick{margin:16px 0 4px}
+#intro .lbl{font-size:10px;letter-spacing:.3em;text-transform:uppercase;color:var(--soft);margin-bottom:8px}
+#intro .cards{display:flex;gap:10px;flex-wrap:wrap}
+#intro .card{flex:1 1 150px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 8px 10px;border-radius:14px;border:1px solid #3a2c4c;background:rgba(10,6,16,.6);color:var(--ink);letter-spacing:0}
+#intro .card canvas{width:150px;height:80px}
+#intro .card b{font-size:11px;letter-spacing:.16em;color:var(--hi)}
+#intro .card span{font-size:10px;color:var(--soft);text-align:center;line-height:1.4}
+#intro .card.on,#intro .chip.on{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber),0 0 18px rgba(255,179,71,.22)}
+#intro .chips{display:flex;gap:8px;flex-wrap:wrap}
+#intro .chip{flex:1 1 110px;padding:8px 12px;border-radius:12px;background:rgba(10,6,16,.6);color:var(--ink);border:1px solid #3a2c4c;text-align:left;line-height:1.45;letter-spacing:0}
+#intro .chip b{display:block;color:var(--hi);letter-spacing:.14em;font-size:11px}
+#intro .chip span{font-size:10px;color:var(--soft)}
+#intro details{margin:16px 0 6px}
+#intro summary{cursor:pointer;font-size:10px;letter-spacing:.3em;text-transform:uppercase;color:var(--soft);margin-bottom:8px}
+#menu{position:fixed;z-index:6;display:none;min-width:240px;padding:6px;border-radius:14px;background:rgba(10,6,16,.97);border:1px solid #2a2036;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+#menu button{display:block;width:100%;text-align:left;font:inherit;font-size:11px;padding:8px 12px;border:0;border-radius:10px;background:transparent;color:var(--ink);cursor:pointer;line-height:1.45}
+#menu button b{display:block;color:var(--hi);letter-spacing:.14em}
+#menu button span{font-size:10px;color:var(--soft)}
+#menu button:hover{background:rgba(255,255,255,.05)}
+#menu button.on{background:rgba(255,179,71,.14)}
+#menu button.on b{color:var(--amber)}
 #intro h1{font-weight:700;font-size:15px;letter-spacing:.6em;color:var(--hi);margin:0 0 6px}
 #intro pre{margin:0 0 18px;color:var(--hot);font-size:11px;line-height:1.15;text-shadow:0 0 10px rgba(255,61,127,.6)}
 #intro p{font-size:12px;line-height:1.8;margin:0 0 10px}
@@ -52,6 +73,8 @@ body.vert #video,body.vert #stats,body.vert #bHand{display:none!important}
 <video id="video" playsinline muted></video>
 <div id="bar">
   <div class="grp"><button data-mode="riff" class="on" title="Every strum plays the next chord of a rock riff">riff</button><button data-mode="power" title="Your neck hand picks the chord: seven chords in E minor">power chords</button><button data-mode="solo" title="Single notes along the neck: the E minor pentatonic">solo</button></div>
+  <button id="bBeat" title="Pick the beat (key B)">beat: classic ▾</button>
+  <button id="bGtr" title="Pick your guitar (key G)">guitar: v ▾</button>
   <button id="bDrums" class="on" title="Drums start when you play and stop when you stop">drums on</button>
   <button id="bCam" title="Switch between camera and mouse">camera</button>
   <button id="bHand" title="Which hand holds the neck">right-handed</button>
@@ -64,6 +87,7 @@ body.vert #video,body.vert #stats,body.vert #bHand{display:none!important}
   <a id="recDown" class="pri" download>download video</a><button id="recAgain">record again</button><button id="recClose">close</button>
   </div>
 </div></div>
+<div id="menu"></div>
 <div id="state">● idle</div>
 <div id="stats">strums<b id="sS">0</b>jumps<b id="sJ">0</b>windmills<b id="sW">0</b></div>
 <div id="intro"><div class="box">
@@ -74,9 +98,14 @@ body.vert #video,body.vert #stats,body.vert #bHand{display:none!important}
        \__\</pre>
   <h1>A I R &nbsp; G U I T A R</h1>
   <p>Grab the guitar that isn't there. Stand <em>2–3 m from the camera</em> so it sees you from the hips up.</p>
+  <div class="pick"><div class="lbl">pick your guitar</div><div id="pickG" class="cards"></div></div>
+  <div class="pick"><div class="lbl">pick the beat</div><div id="pickB" class="chips"></div></div>
+  <details><summary>how to play</summary>
   <p><em>Strum near your hip</em> — small quick flicks are enough, up or down; the harder you strum, the louder. <em>Pick fast</em> and it turns into tight palm-muted chugs, with double kick on the drums. Slide your other hand along the neck to change chords — just like a real guitar, <em>out by the headstock is low</em> and <em>close to your body is high</em>.</p>
   <p><em>Riff</em>: every strum plays the next chord of a rock riff — you can't go wrong. Your neck hand moves the riff between E, A, B and E an octave up; the band changes on the next bar. <em>Power chords</em>: seven chords in E minor, one per fret. <em>Solo</em>: 13 notes of the pentatonic — move your neck hand while a note rings for hammer-ons.</p>
   <p>Rock-star moves: throw the guitar <em>to the sky</em> for feedback · <em>jump</em> for the big hit · <em>windmill</em> strum for pyro · <em>headbang</em> for the hi-hat · <em>lean into the camera</em>, drop to your knees, plant a power stance… every trick gets called out. Play like a thrash band, a punk band or a stadium band and the drummer follows you. Stop for a few seconds and the judges score your set.</p>
+  <p>Switch guitar or beat any time from the bar at the top (or the <em>G</em> and <em>B</em> keys). The acoustic plays full chords with no amp; the single-cut is a warm classic-rock crunch; the V is full-on high gain.</p>
+  </details>
   <p style="color:var(--soft)">Best with headphones or speakers turned up.</p>
   <div class="bt"><button class="pri" id="bStart">start with camera</button><button id="bMouse">play with mouse &amp; keyboard</button></div>
   <div id="err"></div>
@@ -101,15 +130,25 @@ const ST = {
   chordName: "E5", chordT: -1e9, pos: { riff: 0, power: 0, solo: 0 }, riffPos: -1, riffKey: 0, lastRiffAdv: -1e9, slideT: -1e9,
   lastPick: -1e9, legatoVel: 0, tremN: 0, tremT: -1e9, lastMute: 0, muteT: -1e9,
   canhoto: false, riffId: "rock", riffNext: null, riffEstavel: 0, posT: { riff: 0, power: 0, solo: 0 },
+  guitar: "v", beat: "classic",
   lastStrum: -1e9, lastStrumHit: -1e9, lastWindUse: -1e9, flash: 0, armUp: 0, armUpTarget: 0,
   lastJump: -1e9, lastBang: -1e9, jumpT: -1e9, banner: null,
   mouseFret: .9, keyArmUp: false, stats: { strums: 0, jumps: 0, windmills: 0 },
 };
 
 /* ═════════════ music ═════════════ */
-const ROOT = { E5: 40, G5: 43, A5: 45, Bb5: 46, B5: 47, C5: 48, D5: 50 };
-/* the riffs: the band picks one to fit the way you play (it switches only when a riff comes round) */
+/* chords are written like "E5" (power chord), "Em" (minor) or "C" (major); the root sits on the low strings */
+const PC = { C: 0, "C#": 1, Db: 1, D: 2, "D#": 3, Eb: 3, E: 4, F: 5, "F#": 6, Gb: 6, G: 7, "G#": 8, Ab: 8, A: 9, "A#": 10, Bb: 10, B: 11 };
+function leAcorde(sym){
+  const m = /^([A-G](?:#|b)?)(m|5)?$/.exec(sym);
+  return { r: 40 + ((PC[m[1]] - 4 + 12) % 12), q: m[2] || "" };
+}
+/* the riffs: in the Classic beat the band picks one to fit the way you play (it switches only when a
+   riff comes round); the other beats bring their own. All original — in the spirit of the classics. */
 const RIFFS = {
+  ballad: { name: "BALLAD", steps: ["Em", "Em", "Em", "Em", "C", "C", "C", "C", "G", "G", "G", "G", "D", "D", "D", "D"] },
+  drive:  { name: "DRIVE",  steps: ["E5", "E5", "D5", "E5", "G5", "G5", "A5", "A5", "E5", "E5", "D5", "E5", "C5", "C5", "D5", "D5"] },
+  gallop: { name: "GALLOP", steps: ["E5", "E5", "E5", "G5", "E5", "E5", "Bb5", "A5", "E5", "E5", "E5", "G5", "A5", "A5", "G5", "F5"] },
   rock:   { name: "ROCK",   steps: ["E5", "E5", "G5", "A5", "E5", "E5", "Bb5", "A5", "E5", "E5", "G5", "A5", "C5", "B5", "G5", "A5"] },
   anthem: { name: "ANTHEM", steps: ["E5", "E5", "E5", "D5", "C5", "C5", "C5", "D5", "E5", "E5", "E5", "D5", "G5", "G5", "A5", "A5"] },
   punk:   { name: "PUNK",   steps: ["E5", "E5", "E5", "E5", "A5", "A5", "B5", "B5", "E5", "E5", "E5", "E5", "G5", "G5", "A5", "B5"] },
@@ -146,11 +185,47 @@ for (const modo in NECK){
 const centroZona = (modo, i) => ZONAS[modo][i].c;
 const nomeTom = k => (NECK.riff.find(q => q.key === k) || { name: nomeNota(40 + k) }).name;
 
+/* ═════════════ the setlist: four beats ═════════════ */
+const BEATS = {
+  classic: { name: "CLASSIC", bpm: 118, sub: "the band follows your style", riff: null, verb: .22 },
+  ballad:  { name: "BALLAD",  bpm: 72,  sub: "slow, big and emotional", riff: "ballad", verb: .34 },
+  rock:    { name: "ROCK",    bpm: 136, sub: "foot up on the monitor", riff: "drive", verb: .2 },
+  heavy:   { name: "HEAVY",   bpm: 100, sub: "the metal gallop", riff: "gallop", verb: .18 },
+};
+/* ═════════════ three guitars: each one has its own body, strings and amp ═════════════ */
+const GUITARS = {
+  acoustic: { name: "ACOUSTIC", sub: "steel strings, no amp — full chords", voz: "violao", ks: "aco", fb: .2,
+    amp: { hp: 75, tight: [210, 1.1, 3], pre: .12, low: [110, 1], mids: [900, 1, -2.5], pres: [3200, .9, 4], cab: [12000, .5], comp: [-28, 6], out: 2.1 } },
+  single:   { name: "SINGLE-CUT", sub: "warm crunch, classic rock", voz: "power", ks: "ele", fb: .7,
+    amp: { hp: 85, tight: [650, .8, 2], pre: 1.9, low: [120, 3], mids: [500, 1, 1.5], pres: [2000, 1, 2], cab: [3900, .7], out: .36 } },
+  v:        { name: "V", sub: "high gain, heavy", voz: "power", ks: "ele", fb: 1,
+    amp: { hp: 95, tight: [820, .9, 3], pre: 5, low: [130, 2], mids: [750, 1, -3], pres: [2400, 1, 4], cab: [4400, .7], out: .27 } },
+};
+/* On the acoustic a chord is a real strummed shape (an E-shape or an A-shape, open or barred, whichever
+   sits lower on the neck); on the electrics it stays a power chord, which keeps the drive clean. */
+function vozViolao(r, q){
+  const pc = ((r % 12) + 12) % 12, fE = (pc - 4 + 12) % 12, fA = (pc - 9 + 12) % 12, porE = fE <= fA + 1;
+  const base = (porE ? 40 : 45) + (porE ? fE : fA);
+  const forma = porE ? (q === "m" ? [0, 7, 12, 15, 19, 24] : q === "5" ? [0, 7, 12, 19] : [0, 7, 12, 16, 19, 24])
+                     : (q === "m" ? [0, 7, 12, 15, 19] : q === "5" ? [0, 7, 12, 19] : [0, 7, 12, 16, 19]);
+  const oit = Math.max(0, Math.round((r - base) / 12)) * 12;   // higher up the neck: the same shape an octave up
+  return forma.map(x => base + oit + x);
+}
+// what a power-chord root becomes as a full chord, by where it sits in the key (E minor: Em G Am Bm C D)
+const QUAL_DIAT = { 0: "m", 3: "", 5: "m", 7: "m", 8: "", 10: "" };
+function acorde(r, q, K){
+  if (GUITARS[ST.guitar].voz !== "violao") return { name: nomeNota(r) + "5", midis: voicing(r) };
+  if (q === "5"){ const d = QUAL_DIAT[((r - K) % 12 + 12) % 12]; q = d === undefined ? "5" : d; }
+  return { name: nomeNota(r) + q, midis: vozViolao(r, q) };
+}
+const rotuloPos = (modo, q) => modo === "power" ? acorde(q.key, "5", 40).name : q.name;
+
 /* ═════════════ audio: plucked strings through two amps ═════════════
    Every note is played twice — two takes through two amps, one left and one right — the way rock
    records double-track guitars. Each side has its own string sound, so the two never beat. */
-let recDest = null;
-let AC = null, gIn = [], master, drumBus, verb, fbG, fbOsc, fbOsc2, noiseBuf;
+let recDest = null, SAIDA = null;
+let AC = null, gIn = [], master, drumBus, verb, fbG, fbOsc, fbOsc2, noiseBuf, WET;
+const AMPS = [];
 const LOG = [];   // the last notes played (for testing)
 const ENVIO = [];
 function impulse(sec, pw){
@@ -171,13 +246,19 @@ function initAudio(){
   const comp = AC.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
   // a brick-wall limiter at the very end: the mix never clips (clipping the whole mix is harsh and sounds out of tune)
   const lim = AC.createDynamicsCompressor(); lim.threshold.value = -4; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .001; lim.release.value = .12;
-  const trim = AC.createGain(); trim.gain.value = .82;
-  master.connect(comp); comp.connect(lim); lim.connect(trim); trim.connect(AC.destination);
-  recDest = AC.createMediaStreamDestination(); trim.connect(recDest);   // the recorder hears exactly what you hear
+  const trim = AC.createGain(); trim.gain.value = .82 / 1.4;
+  // a gentle safety clipper at the very end: untouched below -3 dB, rounds off anything the limiter lets through
+  const seg = AC.createWaveShaper(), nC = 2048, cv = new Float32Array(nC);
+  for (let i = 0; i < nC; i++){ const x = (i / (nC - 1) * 2 - 1) * 1.4, a = Math.abs(x); cv[i] = Math.sign(x) * (a < .7 ? a : .7 + .16 * Math.tanh((a - .7) / .16)); }   // ceiling ≈ -1.3 dB: room for the video encoder
+  seg.curve = cv; seg.oversample = "2x";
+  master.connect(comp); comp.connect(lim); lim.connect(trim); trim.connect(seg); seg.connect(AC.destination);
+  recDest = AC.createMediaStreamDestination(); seg.connect(recDest);   // the recorder hears exactly what you hear
+  SAIDA = seg;
   verb = AC.createConvolver(); verb.buffer = impulse(1.9, 2.6);
-  const wet = AC.createGain(); wet.gain.value = .22; verb.connect(wet); wet.connect(master);
+  WET = AC.createGain(); WET.gain.value = BEATS[ST.beat].verb; verb.connect(WET); WET.connect(master);
   // guitar → drive → amp cabinet, twice
   gIn = [amp(-.55), amp(.55)];
+  aplicaGuitarra(true);
   drumBus = AC.createGain(); drumBus.gain.value = .75; drumBus.connect(master);
   const dv = AC.createGain(); dv.gain.value = .25; drumBus.connect(dv); dv.connect(verb);
   // feedback (guitar to the sky): a sine that screams through the drive
@@ -190,14 +271,36 @@ function initAudio(){
   fbOsc.start(); fbOsc2.start(); lfo.start();
   noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
   const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = rnd() * 2 - 1;
-  // build the string sounds ahead of time
-  const all = new Set();
-  NECK.power.forEach(q => voicing(q.key).forEach(m => all.add(m)));
-  for (const q of NECK.riff) for (const k in ROOT) voicing(ROOT[k] + q.key).forEach(m => all.add(m));
+  preparaCordas();
+}
+/* build the string sounds for the guitar in your hands ahead of time (the rest are made when first needed) */
+function preparaCordas(){
+  if (!AC) return;
+  const all = new Set(), perfil = GUITARS[ST.guitar].ks;
+  NECK.power.forEach(q => acorde(q.key, "5", 40).midis.forEach(m => all.add(m)));
+  const riffs = BEATS[ST.beat].riff ? [BEATS[ST.beat].riff] : ["rock"];
+  for (const id of riffs) for (const q of NECK.riff) for (let st = 0; st < 16; st++) acordeRiff(st, q.key, id).midis.forEach(m => all.add(m));
   PENTA.forEach(m => all.add(m));
   const lista = []; for (const m of all) lista.push([m, 0], [m, 1]);
-  const passo = () => { for (let i = 0; i < 3 && lista.length; i++){ const [m, l] = lista.shift(); ksBuf(m, l); } if (lista.length) setTimeout(passo, 0); };
+  const passo = () => { if (perfil !== GUITARS[ST.guitar].ks) return; for (let i = 0; i < 3 && lista.length; i++){ const [m, l] = lista.shift(); ksBuf(m, l, perfil); } if (lista.length) setTimeout(passo, 0); };
   passo();
+}
+/* switch the two amps to the guitar's sound (a short glide, so it doesn't click) */
+function aplicaGuitarra(ja){
+  if (!AC) return;
+  const A = GUITARS[ST.guitar].amp, t = AC.currentTime, tc = ja ? .001 : .05;
+  const set = (par, v) => par.setTargetAtTime(v, t, tc);
+  for (const a of AMPS){
+    set(a.hp.frequency, A.hp);
+    set(a.tight.frequency, A.tight[0]); set(a.tight.Q, A.tight[1]); set(a.tight.gain, A.tight[2]);
+    set(a.pre.gain, A.pre);
+    set(a.low.frequency, A.low[0]); set(a.low.gain, A.low[1]);
+    set(a.mids.frequency, A.mids[0]); set(a.mids.Q, A.mids[1]); set(a.mids.gain, A.mids[2]);
+    set(a.pres.frequency, A.pres[0]); set(a.pres.Q, A.pres[1]); set(a.pres.gain, A.pres[2]);
+    set(a.cab.frequency, A.cab[0]); set(a.cab.Q, A.cab[1]);
+    set(a.out.gain, A.out);
+    const C = A.comp || [0, 1]; set(a.cmp.threshold, C[0]); set(a.cmp.ratio, C[1]);
+  }
 }
 function amp(pan){
   const inp = AC.createGain();
@@ -206,25 +309,33 @@ function amp(pan){
   const sh = AC.createWaveShaper(); sh.curve = distCurve(); sh.oversample = "4x";
   const low = biq("lowshelf", 130, undefined, 2), mids = biq("peaking", 750, 1, -3), pres = biq("peaking", 2400, 1, 4), cab = biq("lowpass", 4400, .7);
   const out = AC.createGain(); out.gain.value = .27;
-  inp.connect(hp); hp.connect(tight); tight.connect(pre); pre.connect(sh); sh.connect(low); low.connect(mids); mids.connect(pres); pres.connect(cab); cab.connect(out);
+  const cmp = AC.createDynamicsCompressor(); cmp.threshold.value = 0; cmp.ratio.value = 1; cmp.knee.value = 8; cmp.attack.value = .0015; cmp.release.value = .18;
+  inp.connect(hp); hp.connect(tight); tight.connect(pre); pre.connect(sh); sh.connect(low); low.connect(mids); mids.connect(pres); pres.connect(cab); cab.connect(cmp); cmp.connect(out);
   let dst = out;
   if (AC.createStereoPanner){ const pn = AC.createStereoPanner(); pn.pan.value = pan; out.connect(pn); dst = pn; }
   const send = AC.createGain(); dst.connect(master); dst.connect(send); send.connect(verb);
   ENVIO.push(send);   // reverb send: pulled back on chugs so they stay tight, open chords get the full room
+  AMPS.push({ hp, tight, pre, low, mids, pres, cab, cmp, out });
   return inp;
 }
 /* Karplus–Strong: a burst of noise in a delay line that loses a little each pass */
 const KS = new Map();
-function ksBuf(m, lado = 0){
-  const id = m * 2 + lado;
+function ksBuf(m, lado = 0, perfil = GUITARS[ST.guitar].ks){
+  const id = perfil + m + ":" + lado;
   if (KS.has(id)) return KS.get(id);
-  const sr = AC.sampleRate, f = hz(m), L = Math.floor(sr * (m >= 60 ? 1.6 : 2.2));
+  const aco = perfil === "aco";
+  const sr = AC.sampleRate, f = hz(m), L = Math.floor(sr * (aco ? (m >= 60 ? 1.6 : 2.1) : (m >= 60 ? 1.6 : 2.2)));
   const b = AC.createBuffer(1, L, sr), d = b.getChannelData(0);
   const N = sr / f - .5, Ni = Math.floor(N), fr = N - Ni;
   let last = 0;
-  const sm = lado ? .38 : .45;   // the second take is picked a touch brighter
+  // steel strings on the acoustic are brighter; the second take is picked a touch brighter still
+  const sm = aco ? (lado ? .2 : .27) : (lado ? .38 : .45);
   for (let i = 0; i <= Ni + 1; i++){ last = last * sm + (rnd() * 2 - 1) * (1 - sm); d[i] = last; }
-  const g = .9968 + (f < 120 ? .0018 : 0);
+  if (aco){
+    const k = Math.max(2, Math.round(N * .13)); for (let i = Ni + 1; i >= k; i--) d[i] -= .45 * d[i - k];   // picked near the bridge: a little twang
+    for (let i = 0; i <= Ni + 1; i++) d[i] = Math.tanh(1.6 * d[i]) / Math.tanh(1.6);                        // and a rounder pick attack
+  }
+  const g = aco ? .9976 + (f < 120 ? .0014 : 0) : .9968 + (f < 120 ? .0018 : 0);
   for (let i = Ni + 2; i < L; i++){
     const a = d[i - Ni] * (1 - fr) + d[i - Ni - 1] * fr;
     const c = d[i - Ni - 1] * (1 - fr) + d[i - Ni - 2] * fr;
@@ -256,7 +367,9 @@ function tocaNotas(midis, vel, up, opt = {}){
   if (corte && opt.isi) corte = Math.min(corte, Math.max(.045, opt.isi * .72));   // and always before the next stroke
   const cut = opt.brilho ? 9000 * Math.pow(4200 / 9000, mute) : 9000 * Math.pow(1700 / 9000, mute);
   // a chug hits the drive harder than an open chord: it should be the heaviest sound, not the quietest
-  const nivel = (.5 + .5 * vel) * (up ? .85 : 1) * (opt.legato ? .8 : 1) * (1 + mute * 1.1);
+  const aco = GUITARS[ST.guitar].voz === "violao", cheio = aco && midis.length > 3;
+  const nivel = (.5 + .5 * vel) * (up ? .85 : 1) * (opt.legato ? .8 : 1) * (1 + mute * (aco ? .4 : 1.1)) * (cheio ? .62 : 1);
+  const espaco = mute > .5 ? (aco ? .006 : .004) : (cheio ? .013 : .011);   // a real strum sweeps the strings one after another
   const fim = corte ? corte + .02 : Math.min(2.3, tau * 5 + .1);
   for (const e of ENVIO) e.gain.setTargetAtTime(lerp(1, .12, mute), t, mute > .5 ? .02 : .15);
   // solo notes that ring get a singer's vibrato after a moment (±12 cents, 5.6 per second)
@@ -269,8 +382,8 @@ function tocaNotas(midis, vel, up, opt = {}){
   for (let lado = 0; lado < 2; lado++){
     const lp = biq("lowpass", cut, .6); lp.connect(gIn[lado]);
     order.forEach((m, i) => {
-      const src = AC.createBufferSource(); src.buffer = ksBuf(m, lado);
-      const g = AC.createGain(), t0 = t + i * (mute > .5 ? .004 : .011) + lado * .009, lv = nivel * (i ? .85 : 1);
+      const src = AC.createBufferSource(); src.buffer = ksBuf(m, lado);   // the guitar in your hands
+      const g = AC.createGain(), t0 = t + i * espaco + lado * .009, lv = nivel * (i ? .85 : 1);
       if (opt.legato){ g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(lv, t0 + .012); }
       else g.gain.setValueAtTime(lv, t0);
       if (mute > .02) g.gain.setTargetAtTime(0, t0 + .018, tau);
@@ -312,8 +425,34 @@ function cheer(){
   lfo.connect(lg); lg.connect(g.gain);
   s.connect(bp); bp.connect(g); g.connect(master); s.start(t); lfo.start(t); s.stop(t + 3); lfo.stop(t + 3);
 }
+/* the three new beats (the Classic one, below, follows your style) */
+function batida(beat, s, b, t){
+  const trem = performance.now() - ST.tremT < 400;
+  if (beat === "ballad"){
+    // slow 4/4: kick on one and the "and" of three, a fat snare on two and four, soft hats, a crash every two bars
+    if (b === 0) kick(t, 1); if (b === 5) kick(t, .6);
+    if (b === 2 || b === 6) snare(t, .95);
+    hat(t, b % 2 ? .2 : .36);
+    if (s === 0) crash(t, .45);
+    if (trem){ snare(t, .3); snare(t + STEP / 2, .4); }   // tremolo in a ballad: a snare roll that builds
+  } else if (beat === "rock"){
+    // driving: four on the floor, snare on two and four, open hats on the off-beats
+    if (b % 2 === 0) kick(t, b === 0 ? 1 : .82);
+    if (b === 2 || b === 6) snare(t, 1);
+    hat(t, b % 2 ? .5 : .38, b % 2 === 1);
+    if (s === 0) crash(t, .5);
+    if (trem) kick(t + STEP / 2, .45);
+  } else if (beat === "heavy"){
+    // the gallop: an eighth and two sixteenths on every beat, snare on two and four
+    if (b % 2 === 0) kick(t, b === 0 ? 1.1 : .85); else { kick(t, .7); kick(t + STEP / 2, .7); }
+    if (trem && b % 2 === 0) kick(t + STEP / 2, .5);
+    if (b === 2 || b === 6) snare(t, 1.1);
+    if (b % 2 === 0) hat(t, .32, b === 6);
+    if (s === 0 || s === 8) crash(t, .5);
+  }
+}
 /* drum machine: starts when you play, stops a few seconds after you stop */
-const BPM = 118, STEP = 60 / BPM / 2;
+let STEP = 60 / 118 / 2;
 let nextT = 0, step = 0, rodando = false;
 const DRUM = { t0: 0 };
 const BATIDAS = [];
@@ -324,6 +463,7 @@ setInterval(() => {
   if (!rodando){ rodando = true; nextT = AC.currentTime + .05; step = 0; DRUM.t0 = nextT; }
   while (nextT < AC.currentTime + .12){
     const s = step % 16, b = s % 8, est = SHOW.estilo;
+    if (ST.beat !== "classic"){ batida(ST.beat, s, b, nextT); if (b === 0 || b === 4) BATIDAS.push(nextT); nextT += STEP; step++; continue; }
     // the drummer follows your style: tremolo or thrash → double bass, punk → the fast "oom-pa",
     // doom → half time, blues → shuffle, stadium → big crashes, otherwise a straight rock beat
     const metal = performance.now() - ST.tremT < 400 || est === "THRASH METAL" || est === "SHRED";
@@ -422,7 +562,7 @@ function escolhePosicao(x, now){
    hammer-on / pull-off: no pick needed, a little softer each time, like fast legato licks. */
 function mudouPosicao(now){
   const q = NECK[ST.mode][ST.pos[ST.mode]];
-  if (ST.mode === "power"){ ST.chordName = q.name; ST.chordT = now - 400; }
+  if (ST.mode === "power"){ ST.chordName = rotuloPos("power", q); ST.chordT = now - 400; }
   if (ST.mode !== "solo") return;
   ST.chordName = q.name; ST.chordT = now - 300;
   if (!AC || now - ST.lastStrumHit > 900 || ST.legatoVel < .22) return;
@@ -511,13 +651,13 @@ function golpe(vel, up, moinho, pt, now, amp){
   palhetada(vel, up, moinho, pt, now, mute);
 }
 function acordeRiff(step, key = ST.riffKey, id = ST.riffId){
-  const R = RIFFS[id].steps, nm = R[((step % R.length) + R.length) % R.length], r = ROOT[nm] + key;
-  return { name: nomeNota(r) + "5", midis: voicing(r), key };
+  const R = RIFFS[id].steps, c = leAcorde(R[((step % R.length) + R.length) % R.length]);
+  return Object.assign(acorde(c.r + key, c.q, 40 + key), { key });
 }
 function acordeAtual(){
   if (ST.mode === "riff") return acordeRiff(Math.max(0, ST.riffPos));
   const q = NECK[ST.mode][ST.pos[ST.mode]];
-  if (ST.mode === "power") return { name: q.name, midis: voicing(q.key), key: q.key };
+  if (ST.mode === "power") return Object.assign(acorde(q.key, "5", 40), { key: q.key });
   return { name: q.name, midis: [q.key], key: q.key };
 }
 function palhetada(vel, up, moinho, pt, now, mute = 0){
@@ -537,6 +677,7 @@ function palhetada(vel, up, moinho, pt, now, mute = 0){
   if (ST.mode === "riff"){
     // the riff never runs ahead of the band: strokes closer together than ~a 16th note repeat the chord as a chug
     if (pausa){ ST.riffPos = -1; if (ST.riffNext){ ST.riffId = ST.riffNext; ST.riffNext = null; } }
+    if (BEATS[ST.beat].riff) ST.riffId = BEATS[ST.beat].riff;
     if (ST.riffPos < 0 || now - ST.lastRiffAdv >= 170){
       ST.riffPos++; ST.lastRiffAdv = now;
       if (ST.riffPos % 4 === 0) ST.riffKey = NECK.riff[ST.riffEstavel].key;   // the band changes key on the one
@@ -545,7 +686,8 @@ function palhetada(vel, up, moinho, pt, now, mute = 0){
     } else mute = Math.max(mute, .6);
     a = acordeRiff(ST.riffPos);
   } else a = acordeAtual();
-  const midis = mute > .55 && a.midis.length > 2 ? a.midis.slice(0, 2) : a.midis;
+  // a palm-muted chug on an electric is just the two low strings; on the acoustic it's a percussive muted strum
+  const midis = mute > .55 && a.midis.length > 2 && GUITARS[ST.guitar].voz !== "violao" ? a.midis.slice(0, 2) : a.midis;
   tocaNotas(midis, vel, up, { mute, brilho: ST.mode === "solo", vibrato: ST.mode === "solo", isi: ST.isi });
   ST.legatoVel = vel; ST.lastMute = mute; ST.muteT = now;
   ST.chordName = a.name; ST.chordT = now - mute * 350;
@@ -570,7 +712,7 @@ function pulo(now){
   ST.lastJump = now; ST.stats.jumps++;
   let a = acordeAtual();
   // the big hit: in the solo, a low E5 with your note on top; otherwise the chord with a high fifth
-  if (ST.mode === "solo") a = { name: "E5", midis: voicing(40).concat([a.key]) };
+  if (ST.mode === "solo"){ const e = acorde(40, "5", 40); a = { name: e.name, midis: e.midis.concat([a.key]) }; }
   else a = { name: a.name, midis: a.midis.concat([a.midis[0] + 19]) };
   tocaNotas(a.midis, 1, false, {});
   ST.lastStrumHit = now; ST.legatoVel = 0;
@@ -726,7 +868,7 @@ const SHOW = {
     this.estilo = e; this.cand = null;
     const E = ESTILOS[e];
     if (this.set) this.set.estilos.add(e);
-    if (E.riff && E.riff !== ST.riffId) ST.riffNext = E.riff;
+    if (ST.beat === "classic" && E.riff && E.riff !== ST.riffId) ST.riffNext = E.riff;
     grito("estilo-" + e, e + "!", E.sub, E.cor, 300, 20000, now);
   },
   nota(st){
@@ -766,7 +908,7 @@ function grito(id, txt, sub, cor, pts, cd, now = performance.now()){
   if (SHOW.fila.length < 3) SHOW.fila.push({ txt, sub, cor: COR[cor] || COR.amber, pts });
   SHOW.pts += pts || 0;
   const st = SHOW.set;
-  if (st && id !== "start" && !id.startsWith("estilo")){
+  if (st && id !== "start" && !/^(estilo|gtr|beat)/.test(id)){
     st.feitos.add(id.replace(/-\d+$/, "")); st.pts += pts || 0;
     if ((pts || 0) > st.melhorPts){ st.melhor = txt; st.melhorPts = pts; }
   }
@@ -949,7 +1091,7 @@ const mouse = { x: -1e4, y: -1e4, dentro: false };
 function poseFalsa(now){
   const S = VERT ? W * .15 : Math.max(46, Math.min(H * .115, W * .09));
   const jp = (now - ST.jumpT) / 450, jo = jp > 0 && jp < 1 ? -Math.sin(PI * jp) * .7 * S : 0;
-  const bob = now - ST.lastStrum < 3000 ? Math.sin(now / 1000 * TAU * BPM / 60) * .04 * S : 0;
+  const bob = now - ST.lastStrum < 3000 ? Math.sin(now / 1000 * TAU * BEATS[ST.beat].bpm / 60) * .04 * S : 0;
   const cx = W * .56, shY = H * .42 + jo + bob, hipY = shY + 1.5 * S;
   const p = (x, y) => ({ x, y, v: 1 });
   const P = {
@@ -1148,28 +1290,74 @@ function desenhaJogador(t, now, flash){
   ctx.fillStyle = rgb([255, 243, 224], 1);
   for (const k of ["lWr", "rWr"]) if (P[k].v > .3) ctx.fillText("@", P[k].x, P[k].y);
 }
-/* an original pointy body, in neck units: u along the neck, v across */
-const CORPO_GUITARRA = [[.35, .12], [.08, .4], [-.38, .66], [-.26, .3], [-.88, .46], [-.62, .06], [-1.08, -.16], [-.46, -.26], [-.62, -.62], [-.04, -.38], [.35, -.12]];
+/* Three original bodies, in neck units: u along the neck (toward the headstock), v across (+ = the bass
+   side, up when you hold it). Inspired by the classic families — acoustic, single-cutaway, V — not copies. */
+function chaikin(P, n){ for (let k = 0; k < n; k++){ const Q = []; for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i + 1) % P.length]; Q.push([a[0] * .75 + b[0] * .25, a[1] * .75 + b[1] * .25], [a[0] * .25 + b[0] * .75, a[1] * .25 + b[1] * .75]); } P = Q; } return P; }
+const FORMAS = {
+  acoustic: (() => {   // two bouts and a waist, drawn as two overlapping ellipses melted together
+    const e = (u, c, ru, rv) => { const z = (u - c) / ru; return z * z < 1 ? rv * Math.sqrt(1 - z * z) : 0; };
+    const w = u => Math.pow(Math.pow(e(u, -.5, .45, .58), 6) + Math.pow(e(u, .1, .33, .45), 6), 1 / 6);
+    const P = [], N = 40, u0 = -.95, u1 = .43;
+    for (let i = 0; i <= N; i++){ const u = u0 + (u1 - u0) * (1 - Math.cos(PI * i / N)) / 2; P.push([u, w(u)]); }
+    for (let i = N; i >= 0; i--){ const u = u0 + (u1 - u0) * (1 - Math.cos(PI * i / N)) / 2; P.push([u, -w(u)]); }
+    return P;
+  })(),
+  single: chaikin([[.42, .13], [.36, .34], [.18, .45], [-.05, .45], [-.2, .38], [-.42, .5], [-.72, .48], [-.9, .25], [-.95, 0], [-.9, -.25], [-.72, -.48], [-.42, -.52], [-.2, -.42], [-.04, -.4], [.1, -.36], [.18, -.25], [.13, -.17], [.3, -.12]], 3),
+  v: [[.4, .13], [-.98, .58], [-1.1, .44], [-.5, .1], [-.44, 0], [-.5, -.1], [-1.1, -.44], [-.98, -.58], [.4, -.13]],
+};
+const CABECAS = {   // headstocks, from the nut (u = 0) outward
+  acoustic: [[0, -.1], [.4, -.12], [.47, -.08], [.47, .08], [.4, .12], [0, .1]],
+  single:   [[0, -.09], [.42, -.13], [.48, -.05], [.48, .06], [.43, .13], [0, .09]],
+  v:        [[0, -.09], [.5, -.16], [.55, .02], [0, .09]],
+};
+/* draw a body on any canvas: g = context, pt(u, v) → screen, S = size, f = the flash of the last strum */
+function corpoGuitarra(g, tipo, pt, S, f){
+  const poly = (P, close = true) => { g.beginPath(); P.forEach(([u, v], i) => { const p = pt(u, v); i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y); }); if (close) g.closePath(); };
+  const circ = (u, v, r) => { const p = pt(u, v); g.beginPath(); g.arc(p.x, p.y, r * S, 0, TAU); };
+  const glow = (cor, w1, w2) => { g.save(); g.globalCompositeOperation = "lighter"; g.strokeStyle = "rgba(" + cor + "," + (.25 + f * .3) + ")"; g.lineWidth = w1; g.stroke(); g.strokeStyle = "rgba(" + cor + "," + Math.min(1, .85 + f * .2) + ")"; g.lineWidth = w2; g.stroke(); g.restore(); };
+  g.save();
+  if (tipo === "acoustic"){
+    poly(FORMAS.acoustic);
+    const c = pt(-.2, 0), gr = g.createRadialGradient(c.x, c.y, S * .05, c.x, c.y, S * .9);
+    gr.addColorStop(0, "#e2b36a"); gr.addColorStop(.6, "#b97a3a"); gr.addColorStop(1, "#5e3517");
+    g.fillStyle = gr; g.fill(); glow("255,190,110", 7, 2);
+    circ(.1, 0, .17); g.strokeStyle = "rgba(80,40,15,.8)"; g.lineWidth = Math.max(1.5, S * .025); g.stroke();   // rosette
+    circ(.1, 0, .13); g.fillStyle = "#170b05"; g.fill();                                                        // sound hole
+    poly([[-.06, -.14], [-.3, -.26], [-.2, -.12], [-.04, -.07]]); g.fillStyle = "rgba(40,20,10,.55)"; g.fill();   // pickguard
+    poly([[-.47, -.21], [-.47, .21], [-.56, .21], [-.56, -.21]]); g.fillStyle = "#3a200c"; g.fill();             // bridge
+    poly([[-.5, -.17], [-.5, .17]], false); g.strokeStyle = "#f3ead8"; g.lineWidth = Math.max(1.5, S * .015); g.stroke();
+  } else if (tipo === "single"){
+    poly(FORMAS.single);
+    const c = pt(-.38, .02), gr = g.createRadialGradient(c.x, c.y, S * .05, c.x, c.y, S * .72);
+    gr.addColorStop(0, "#ffc86a"); gr.addColorStop(.45, "#e07a22"); gr.addColorStop(.8, "#7a1a10"); gr.addColorStop(1, "#1f0806");
+    g.fillStyle = gr; g.fill(); glow("255,214,150", 7, 2);
+    for (const u of [.0, -.28]){ poly([[u + .06, -.17], [u + .06, .17], [u - .06, .17], [u - .06, -.17]]); g.fillStyle = "#f1e4c8"; g.fill(); g.strokeStyle = "#2a1408"; g.lineWidth = 1; g.stroke(); }   // two pickups
+    poly([[-.44, -.19], [-.44, .19]], false); g.strokeStyle = "#e8e0d0"; g.lineWidth = Math.max(2, S * .03); g.stroke();                          // bridge
+    poly([[-.6, -.16], [-.6, .16]], false); g.lineWidth = Math.max(2.5, S * .045); g.stroke();                                                    // tailpiece
+    for (const [u, v] of [[-.53, -.34], [-.69, -.3], [-.6, -.21], [-.76, -.17]]){ circ(u, v, .04); g.fillStyle = "#f6d27a"; g.fill(); }        // knobs
+    circ(.22, .33, .03); g.fillStyle = "#f3ead8"; g.fill();                                                                                       // switch
+  } else {
+    poly(FORMAS.v);
+    const a = pt(-1, 0), b = pt(.4, 0), gr = g.createLinearGradient(a.x, a.y, b.x, b.y);
+    gr.addColorStop(0, "#3a0a24"); gr.addColorStop(1, "#7a1446");
+    g.fillStyle = gr; g.fill(); glow("255,61,127", 8, 2);
+    poly([[.3, .1], [-.62, .36], [-.5, .06], [-.5, -.06], [-.62, -.36], [.3, -.1]]); g.fillStyle = "rgba(240,230,255,.14)"; g.fill();            // pickguard
+    for (const u of [-.12, -.38]){ poly([[u + .05, -.17], [u + .05, .17], [u - .05, .17], [u - .05, -.17]]); g.fillStyle = "#e8d8ff"; g.fill(); }  // pickups
+    for (const [u, v] of [[-.68, -.32], [-.77, -.38], [-.86, -.44]]){ circ(u, v, .035); g.fillStyle = "#ffb3d1"; g.fill(); }                      // knobs
+  }
+  g.restore();
+}
+function cabecaGuitarra(g, tipo, pt, L, f){
+  g.beginPath(); CABECAS[tipo].forEach(([u, v], i) => { const p = pt(L + u, v); i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y); }); g.closePath();
+  g.fillStyle = tipo === "acoustic" ? "#3a200c" : tipo === "single" ? "#1f0806" : "#3a0a24"; g.fill();
+  g.strokeStyle = tipo === "acoustic" ? "rgba(255,190,110,.9)" : tipo === "single" ? "rgba(255,214,150,.9)" : "rgba(255,120,170,.9)"; g.lineWidth = 2; g.stroke();
+}
 function desenhaGuitarra(t, now, flash){
   const c = BODY.bodyC, d = BODY.dir, S = BODY.S, n = { x: -d.y, y: d.x };
   const pt = (u, v) => ({ x: c.x + (d.x * u + n.x * v) * S, y: c.y + (d.y * u + n.y * v) * S });
-  // body
-  ctx.save();
-  ctx.beginPath();
-  CORPO_GUITARRA.forEach(([u, v], i) => { const p = pt(u, v); i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); });
-  ctx.closePath();
-  const g = ctx.createLinearGradient(pt(-1, 0).x, pt(-1, 0).y, pt(.4, 0).x, pt(.4, 0).y);
-  g.addColorStop(0, "#3a0a24"); g.addColorStop(1, "#7a1446");
-  ctx.fillStyle = g; ctx.fill();
-  ctx.globalCompositeOperation = "lighter";
-  ctx.strokeStyle = "rgba(255,61,127," + (.25 + flash * .3) + ")"; ctx.lineWidth = 8; ctx.stroke();
-  ctx.strokeStyle = rgb([255, 120, 170], .9 + flash * .2); ctx.lineWidth = 2; ctx.stroke();
-  ctx.restore();
-  // pickups
-  for (const u of [-.15, -.45]){
-    const a = pt(u, -.2), b = pt(u, .2);
-    ctx.strokeStyle = "#e8d8ff"; ctx.lineWidth = Math.max(3, S * .07); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-  }
+  // body: the guitar you picked (mirrored for left-handers so the bass side stays up)
+  const flip = d.x < 0 ? 1 : -1;
+  corpoGuitarra(ctx, ST.guitar, (u, v) => pt(u, v * flip), S, flash);
   // neck, frets and headstock: one fret space per position — the same map the music uses
   const Z = ZONAS[ST.mode], Q = NECK[ST.mode], cur = ST.pos[ST.mode], up = ST.armUpTarget;
   const L = Math.max(BODY.len / S + .15, NECK_FAR + .14), nw = .07, lado = d.x < 0 ? -1 : 1;
@@ -1196,10 +1384,7 @@ function desenhaGuitarra(t, now, flash){
     const r = Math.max(1.5, S * .018);
     for (const v of q.fret === 12 ? [-.035, .035] : [0]){ const p = pt(Z[i].c, v); ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fill(); }
   });
-  ctx.fillStyle = "#3a0a24"; ctx.strokeStyle = rgb([255, 120, 170], .9); ctx.lineWidth = 2;
-  ctx.beginPath();
-  [[L, -.09], [L + .5, -.16], [L + .55, .02], [L, .09]].forEach(([u, v], i) => { const p = pt(u, v); i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); });
-  ctx.closePath(); ctx.fill(); ctx.stroke();
+  cabecaGuitarra(ctx, ST.guitar, (u, v) => pt(u, v * flip), L, flash);
   // the positions written along the neck: low by the headstock, high by the body
   if (!up){
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
@@ -1208,18 +1393,18 @@ function desenhaGuitarra(t, now, flash){
       const on = i === cur, p = pt(Z[i].c, (pequeno && i % 2 ? -.36 : -.24) * lado);
       ctx.font = (on ? "700 15px " : (pequeno ? "10px " : "11px ")) + FONT;
       ctx.fillStyle = on ? "#ffb347" : "rgba(220,200,240," + (.3 + .35 * (i / Math.max(1, Q.length - 1))) + ")";
-      ctx.fillText(q.name, p.x, p.y);
+      ctx.fillText(rotuloPos(ST.mode, q), p.x, p.y);
     });
   }
   // strings: they shake after a strum
   const age = (now - BODY.strT) / 1000, amp = BODY.strAmp * Math.exp(-age * 7) * S * .05;
   ctx.save(); ctx.globalCompositeOperation = "lighter";
-  for (let k = 0; k < 4; k++){
-    const v0 = -.045 + k * .03;
-    ctx.strokeStyle = amp > .5 ? "rgba(140,240,255,.9)" : "rgba(230,220,255,.55)"; ctx.lineWidth = amp > .5 ? 1.6 : 1;
+  for (let k = 0; k < 6; k++){   // six strings
+    const v0 = -.05 + k * .02;
+    ctx.strokeStyle = amp > .5 ? "rgba(140,240,255,.9)" : "rgba(230,220,255,.5)"; ctx.lineWidth = amp > .5 ? 1.4 : .9;
     ctx.beginPath();
     for (let i = 0; i <= 40; i++){
-      const u = -.55 + (L + .55) * i / 40;
+      const u0 = ST.guitar === "acoustic" ? -.5 : ST.guitar === "single" ? -.44 : -.55, u = u0 + (L - u0) * i / 40;
       const off = Math.sin(PI * i / 40) * Math.sin(now / 12 + k * 1.7) * amp / S;
       const p = pt(u, v0 + off); i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y);
     }
@@ -1306,7 +1491,7 @@ function desenhaHUD(t, now){
   ctx.fillStyle = ST.energy > .8 ? "#ffb347" : "rgba(220,200,240,.65)";
   ctx.fillText("CROWD [" + barra + "]  " + SHOW.pts.toLocaleString("en-US") + " pts", hx, y2);
   ctx.font = "10px " + FONT; ctx.fillStyle = "rgba(220,200,240,.45)";
-  ctx.fillText("the band plays " + SHOW.estilo.toLowerCase(), hx, y2 + 15);
+  ctx.fillText(ST.beat === "classic" ? "the band plays " + SHOW.estilo.toLowerCase() : BEATS[ST.beat].name.toLowerCase() + " beat · " + BEATS[ST.beat].bpm + " bpm · " + GUITARS[ST.guitar].name.toLowerCase(), hx, y2 + 15);
   // callouts: one at a time, each pops in, tilts a little and floats away
   const by = VERT ? H * .66 : H * .42;
   if (!SHOW.banner && SHOW.fila.length) SHOW.banner = Object.assign(SHOW.fila.shift(), { t0: now });
@@ -1363,7 +1548,7 @@ function frame(now){
   if (AC && fbG){
     const a = acordeAtual(), f = hz((ST.mode === "solo" ? a.midis[0] : a.midis[0] + 24));
     fbOsc.frequency.setTargetAtTime(f, AC.currentTime, .1); fbOsc2.frequency.setTargetAtTime(f * 1.5, AC.currentTime, .1);
-    fbG.gain.setTargetAtTime(ST.armUp * .085, AC.currentTime, ST.armUp > .1 ? .5 : .15);
+    fbG.gain.setTargetAtTime(ST.armUp * .085 * GUITARS[ST.guitar].fb, AC.currentTime, ST.armUp > .1 ? .5 : .15);
   }
   ctx.fillStyle = "#07040c"; ctx.fillRect(0, 0, W, H);
   desenhaLuzes(t, ST.flash);
@@ -1485,6 +1670,88 @@ $("bRec").onclick = e => { e.target.blur(); if (REC.on || $("bRec").classList.co
 $("recAgain").onclick = () => { $("recVid").pause(); comecaGravacao(); };
 $("recClose").onclick = () => { $("recVid").pause(); $("recOut").style.display = "none"; };
 
+/* ═════════════ guitar & beat pickers ═════════════ */
+function escolheGuitarra(id, anuncia){
+  if (!GUITARS[id]) return;
+  ST.guitar = id;
+  try { localStorage.setItem("ag.guitar", id); } catch(e){}
+  aplicaGuitarra(false); preparaCordas();
+  $("bGtr").textContent = "guitar: " + GUITARS[id].name.toLowerCase() + " ▾";
+  document.querySelectorAll("#pickG .card").forEach(c => c.classList.toggle("on", c.dataset.id === id));
+  ST.chordName = acordeAtual().name; ST.chordT = performance.now();
+  if (anuncia) grito("gtr-" + id, GUITARS[id].name + "!", GUITARS[id].sub, id === "v" ? "pink" : "amber", 0, 0);
+}
+function escolheBeat(id, anuncia){
+  if (!BEATS[id]) return;
+  const B = BEATS[id];
+  ST.beat = id;
+  try { localStorage.setItem("ag.beat", id); } catch(e){}
+  STEP = 60 / B.bpm / 2; DRUM.t0 = nextT;
+  ST.riffId = B.riff || "rock"; ST.riffNext = null; ST.riffPos = -1;
+  if (AC && WET) WET.gain.setTargetAtTime(B.verb, AC.currentTime, .3);
+  $("bBeat").textContent = "beat: " + B.name.toLowerCase() + " ▾";
+  document.querySelectorAll("#pickB .chip").forEach(c => c.classList.toggle("on", c.dataset.id === id));
+  preparaCordas();
+  if (anuncia) grito("beat-" + id, B.name + "!", B.sub + " · " + B.bpm + " bpm", "lime", 0, 0);
+}
+const ciclo = (obj, atual) => { const k = Object.keys(obj); return k[(k.indexOf(atual) + 1) % k.length]; };
+/* the little picture of each guitar on its card */
+function miniatura(c, tipo){
+  const g = c.getContext("2d"), S = 96, cx = 184, cy = 80, L = 1.2;   // drawn at 2× for a sharp card
+  const pt = (u, v) => ({ x: cx - u * S, y: cy - v * S });
+  g.clearRect(0, 0, c.width, c.height);
+  const a = pt(.3, 0), b = pt(L, 0);
+  g.strokeStyle = "#5a3a20"; g.lineWidth = .14 * S; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+  corpoGuitarra(g, tipo, pt, S, .3);
+  cabecaGuitarra(g, tipo, pt, L, 0);
+  g.strokeStyle = "rgba(230,220,255,.55)"; g.lineWidth = 1;
+  const u0 = tipo === "acoustic" ? -.5 : tipo === "single" ? -.44 : -.4;
+  for (let k = 0; k < 6; k++){ const v0 = -.05 + k * .02, p0 = pt(u0, v0), p1 = pt(L, v0); g.beginPath(); g.moveTo(p0.x, p0.y); g.lineTo(p1.x, p1.y); g.stroke(); }
+}
+function montaEscolhas(){
+  for (const id in GUITARS){
+    const G = GUITARS[id], b = document.createElement("button"), c = document.createElement("canvas"), nm = document.createElement("b"), sb = document.createElement("span");
+    b.className = "card"; b.dataset.id = id; c.width = 300; c.height = 160;
+    nm.textContent = G.name; sb.textContent = G.sub;
+    b.append(c, nm, sb); b.onclick = () => escolheGuitarra(id, false);
+    $("pickG").append(b); miniatura(c, id);
+  }
+  for (const id in BEATS){
+    const B = BEATS[id], b = document.createElement("button"), nm = document.createElement("b"), sb = document.createElement("span");
+    b.className = "chip"; b.dataset.id = id;
+    nm.textContent = B.name + " · " + B.bpm; sb.textContent = B.sub;
+    b.append(nm, sb); b.onclick = () => escolheBeat(id, false);
+    $("pickB").append(b);
+  }
+}
+const MENU = $("menu");
+function abreMenu(btn, itens, atual, escolhe){
+  if (MENU.style.display === "block" && MENU.dataset.de === btn.id){ MENU.style.display = "none"; return; }
+  MENU.textContent = "";
+  for (const [id, it] of itens){
+    const b = document.createElement("button"), t = document.createElement("b"), sp = document.createElement("span");
+    b.className = id === atual ? "on" : "";
+    t.textContent = it.name + (it.bpm ? " · " + it.bpm + " bpm" : ""); sp.textContent = it.sub;
+    b.append(t, sp);
+    b.onclick = ev => { ev.stopPropagation(); MENU.style.display = "none"; escolhe(id); };
+    MENU.append(b);
+  }
+  const r = btn.getBoundingClientRect();
+  MENU.style.display = "block"; MENU.dataset.de = btn.id;
+  MENU.style.left = Math.max(8, Math.min(innerWidth - MENU.offsetWidth - 8, r.left)) + "px";
+  MENU.style.top = (r.bottom + 6) + "px";
+}
+addEventListener("pointerdown", e => { if (MENU.style.display === "block" && !MENU.contains(e.target) && e.target.id !== "bBeat" && e.target.id !== "bGtr") MENU.style.display = "none"; });
+$("bBeat").onclick = e => { const b = e.currentTarget; abreMenu(b, Object.entries(BEATS), ST.beat, id => escolheBeat(id, true)); b.blur(); };
+$("bGtr").onclick = e => { const b = e.currentTarget; abreMenu(b, Object.entries(GUITARS), ST.guitar, id => escolheGuitarra(id, true)); b.blur(); };
+addEventListener("keydown", e => {
+  if (e.key === "g" || e.key === "G") escolheGuitarra(ciclo(GUITARS, ST.guitar), true);
+  else if (e.key === "b" || e.key === "B") escolheBeat(ciclo(BEATS, ST.beat), true);
+});
+montaEscolhas();
+{ let g0 = "v", b0 = "classic"; try { g0 = localStorage.getItem("ag.guitar") || g0; b0 = localStorage.getItem("ag.beat") || b0; } catch(e){}
+  escolheGuitarra(GUITARS[g0] ? g0 : "v", false); escolheBeat(BEATS[b0] ? b0 : "classic", false); }
+
 /* ═════════════ buttons ═════════════ */
 document.querySelectorAll("#bar [data-mode]").forEach(b => b.onclick = () => {
   ST.mode = b.dataset.mode;
@@ -1500,7 +1767,7 @@ $("bMouse").onclick = () => usaMouse(true);
 addEventListener("resize", resize);
 resize();
 requestAnimationFrame(frame);
-window.__ag = { ST, BODY, REC, entraVertical, saiVertical, camTest: v => { camOn = v; }, onPose, processPose, usaMouse, setInput: m => { ST.input = m; BODY.prevT = 0; BODY.tr.prevP = null; zeraFiltros(); }, NECK, ZONAS, LOG, PICK, SHOW, QUADRO };
+window.__ag = { ST, BODY, REC, entraVertical, saiVertical, camTest: v => { camOn = v; }, onPose, processPose, usaMouse, setInput: m => { ST.input = m; BODY.prevT = 0; BODY.tr.prevP = null; zeraFiltros(); }, NECK, ZONAS, LOG, PICK, SHOW, QUADRO, GUITARS, BEATS, escolheGuitarra, escolheBeat, acordeAtual, acordeRiff, AMPS, saida: () => SAIDA, ac: () => AC };
 })();
 </script>
 </body>
