@@ -359,11 +359,11 @@ const BEATS = {
 /* ═════════════ three guitars: each one has its own body, strings and amp ═════════════ */
 const GUITARS = {
   acoustic: { name: "ACOUSTIC", sub: "steel strings, no amp — full chords", voz: "violao", ks: "aco", fb: .2,
-    amp: { cap: [19000, .7], hp: 75, tight: [210, 1.1, 3], pre: .12, low: [110, 1], mids: [900, 1, -2.5], pres: [3200, .9, 4], cab: [15500, .54], notch: [9000, 1, 0], res: [110, 1, 0], comp: [-28, 6], out: 1.7 } },
+    amp: { cap: [19000, .7], hp: 75, tight: [210, 1.1, 3], pre: .12, low: [110, 1], mids: [900, 1, -2.5], pres: [3200, .9, 4], cab: [15500, .54], notch: [9000, 1, 0], res: [110, 1, 0], comp: [-28, 6], out: 1.45 } },
   single:   { name: "SINGLE-CUT", sub: "warm crunch, classic rock", voz: "power", ks: "ele", fb: .7,
-    amp: { cap: [5200, 1.1], hp: 85, tight: [650, .8, 2], pre: 1.9, low: [120, 3], mids: [500, 1, 1.5], pres: [2000, 1, 2], cab: [4300, .54], notch: [3000, 2, -2], res: [115, 1.2, 2], out: .36 } },
+    amp: { cap: [4800, 1.0], hp: 85, tight: [650, .8, 2], pre: 1.9, low: [120, 3], mids: [500, 1, 1.5], pres: [2000, 1, 1.5], cab: [4300, .54], notch: [3000, 2, -2.5], res: [115, 1.2, 2], out: .27 } },
   v:        { name: "V", sub: "high gain, heavy", voz: "power", ks: "ele", fb: 1,
-    amp: { cap: [5600, 1.1], hp: 105, tight: [820, .9, 3], pre: 3.2, low: [130, 2], mids: [750, 1, -1.5], pres: [2400, 1, 2.5], cab: [4800, .54], notch: [3300, 2, -2.5], res: [105, 1.2, 3], out: .27 } },
+    amp: { cap: [5100, 1.0], hp: 105, tight: [820, .9, 3], pre: 3.1, low: [130, 2.5], mids: [750, 1, -1.2], pres: [2300, 1, 1.8], cab: [4600, .54], notch: [3200, 1.8, -3.5], res: [105, 1.2, 3.2], out: .20 } },
 };
 /* On the acoustic a chord is a real strummed shape (an E-shape or an A-shape, open or barred, whichever
    sits lower on the neck); on the electrics it stays a power chord, which keeps the drive clean. */
@@ -388,7 +388,10 @@ const rotuloPos = (modo, q) => modo === "power" ? acorde(q.key, "5", 40).name : 
    Every note is played twice — two takes through two amps, one left and one right — the way rock
    records double-track guitars. Each side has its own string sound, so the two never beat. */
 let recDest = null, SAIDA = null, PALCO = null;
-let AC = null, gIn = [], master, drumBus, verb, fbG, fbOsc, fbOsc2, noiseBuf, WET;
+let AC = null, gIn = [], master, drumBus, verb, fbG, fbOsc, fbOsc2, noiseBuf, WET, soloDelayIn = null, soloSend = [];
+/* the solo's echo keeps time with the band: an eighth note on the left, a dotted eighth on the right */
+const ECO = { L: null, R: null };
+function ajustaEco(){ if (!AC || !ECO.L) return; const t = AC.currentTime; ECO.L.delayTime.setTargetAtTime(STEP, t, .05); ECO.R.delayTime.setTargetAtTime(STEP * 1.5, t, .05); }
 const AMPS = [];
 const LOG = [];   // the last notes played (for testing)
 const ENVIO = [];
@@ -397,15 +400,115 @@ function impulse(sec, pw){
   for (let c = 0; c < 2; c++){ const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (rnd() * 2 - 1) * Math.pow(1 - i / n, pw); }
   return b;
 }
-function distCurve(){
+function distCurve(drive = 3.2, asym = .08){
   const n = 4096, c = new Float32Array(n);
-  for (let i = 0; i < n; i++){ const x = i / (n - 1) * 2 - 1; c[i] = Math.tanh(3.2 * x + .08) / Math.tanh(3.2); }
+  for (let i = 0; i < n; i++){
+    const x = i / (n - 1) * 2 - 1;
+    c[i] = Math.tanh(drive * x + asym) / Math.tanh(drive);
+  }
   return c;
 }
+/* ═════════════ external /audio pack (IRs, clean DI guitar samples, rock drums) ═════════════
+   Loads asynchronously from ./audio/. If opened offline or if any file is missing, it seamlessly
+   falls back to the built-in synth so the instrument never breaks. */
+const AUDIO = { started: false, ready: false, ir: {}, gtr: {}, drums: {}, cheer: null, gtrMidis: [40, 45, 50, 55, 59, 64, 71, 76] };
+async function carregaWav(url){
+  try {
+    const r = await fetch(url);
+    if (!r.ok) return null;
+    const ab = await r.arrayBuffer();
+    return await AC.decodeAudioData(ab);
+  } catch(e){ return null; }
+}
+/* each sound as FLAC first (lossless, a third of the size of the WAV), and the WAV if this browser can't decode it */
+async function carregaSom(nome){ return (await carregaWav("./audio/" + nome + ".flac")) || carregaWav("./audio/" + nome + ".wav"); }
+function carregaAudios(){
+  if (!AC || AUDIO.started) return;
+  AUDIO.started = true;
+  if (location.protocol === "file:") return;   // a file opened from disk can't read the folder next to it: the built-in sounds play
+  const jobs = [];
+  for (const k of ["v", "single", "acoustic"]){
+    jobs.push(carregaSom("ir-" + k).then(b => { if (b){ AUDIO.ir[k] = calibraIR(b); aplicaCabIR(); } }));
+  }
+  for (const m of AUDIO.gtrMidis){
+    jobs.push(carregaSom("gtr-" + m).then(b => { if (b) AUDIO.gtr[m] = b; }));
+  }
+  for (const [k, f] of [["kick", "kick"], ["snare", "snare"], ["hatC", "hat-closed"], ["hatO", "hat-open"], ["crash", "crash"]]){
+    jobs.push(carregaSom(f).then(b => { if (b) AUDIO.drums[k] = b; }));
+  }
+  Promise.all(jobs).then(() => { AUDIO.ready = true; });
+}
+/* A cabinet IR is a few milliseconds long, and the browser's own normalising (made for long reverbs) left
+   these about 18 dB under the cabinet they replace — the guitar sank under the drums. So we set the level
+   ourselves: the IR's passband (300 Hz – 2 kHz, where a guitar lives) at 0 dB, like the built-in cabinet. */
+function calibraIR(buf){
+  const h = buf.getChannelData(0), sr = buf.sampleRate, N = 32;
+  let p = 0;
+  for (let k = 0; k < N; k++){
+    const w = TAU * 300 * Math.pow(2000 / 300, k / (N - 1)) / sr;
+    let re = 0, im = 0;
+    for (let i = 0; i < h.length; i++){ re += h[i] * Math.cos(w * i); im -= h[i] * Math.sin(w * i); }
+    p += re * re + im * im;
+  }
+  const g = 1 / Math.sqrt(p / N || 1);
+  for (let c = 0; c < buf.numberOfChannels; c++){ const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= g; }
+  return buf;
+}
+function aplicaCabIR(){
+  if (!AC) return;
+  const ir = AUDIO.ir[ST.guitar], t = AC.currentTime;
+  for (const a of AMPS){
+    if (!a.cabIR) continue;
+    if (ir){
+      if (a.cabIR.buffer !== ir) a.cabIR.buffer = ir;
+      a.cabWet.gain.setTargetAtTime(ST.guitar === "acoustic" ? 1.15 : 1.05, t, .03);
+      a.cabDry.gain.setTargetAtTime(0, t, .03);
+    } else {
+      a.cabWet.gain.setTargetAtTime(0, t, .03);
+      a.cabDry.gain.setTargetAtTime(1, t, .03);
+    }
+  }
+}
+function pegaCorda(m, lado){
+  // the samples are an electric's clean strings: the acoustic keeps its own steel strings (they ring longer and brighter)
+  const keys = GUITARS[ST.guitar].ks === "ele" ? Object.keys(AUDIO.gtr) : [];
+  if (keys.length){
+    let best = +keys[0], bestD = Math.abs(m - best);
+    for (let i = 1; i < keys.length; i++){
+      const km = +keys[i], d = Math.abs(m - km);
+      if (d < bestD){ best = km; bestD = d; }
+    }
+    // subtle double-track pitch spread (±3.5 cents) so L/R amps sound wide and alive
+    const spread = lado ? 1.002 : 0.998;
+    return { buf: AUDIO.gtr[best], rate: Math.pow(2, (m - best) / 12) * spread };
+  }
+  return { buf: ksBuf(m, lado), rate: lado ? 1.0018 : 0.9982 };
+}
 function biq(type, f, q, g){ const b = AC.createBiquadFilter(); b.type = type; b.frequency.value = f; if (q !== undefined) b.Q.value = q; if (g !== undefined) b.gain.value = g; return b; }
+let audioDestravado = false;
+function acordaAudio(){
+  if (navigator.audioSession){
+    try { navigator.audioSession.type = "playback"; } catch(e){}
+  }
+  if (!AC) return;
+  if (AC.state !== "running" && AC.resume) AC.resume().catch(() => {});
+  if (!audioDestravado){
+    try {
+      const b = AC.createBuffer(1, 1, 22050), s = AC.createBufferSource();
+      s.buffer = b; s.connect(AC.destination); s.start(0);
+      audioDestravado = true;
+    } catch(e){}
+  }
+}
 function initAudio(){
-  if (AC){ if (AC.resume) AC.resume(); return; }
-  AC = new (window.AudioContext || window.webkitAudioContext)();
+  if (navigator.audioSession){
+    try { navigator.audioSession.type = "playback"; } catch(e){}
+  }
+  if (AC){ acordaAudio(); return; }
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return;
+  AC = new AudioCtx();
+  acordaAudio();
   master = AC.createGain(); master.gain.value = .9;
   // the bus compressor only rounds off the loudest moments, so a soft strum stays soft (the limiter guards the peaks)
   const comp = AC.createDynamicsCompressor(); comp.threshold.value = -12; comp.ratio.value = 2;
@@ -419,14 +522,38 @@ function initAudio(){
   // PALCO: the stage's volume to your speakers — it goes quiet while your take is on screen
   PALCO = AC.createGain();
   master.connect(comp); comp.connect(lim); lim.connect(trim); trim.connect(seg); seg.connect(PALCO); PALCO.connect(AC.destination);
-  recDest = AC.createMediaStreamDestination(); seg.connect(recDest);   // the recorder hears exactly what you hear
+  if (typeof AC.createMediaStreamDestination === "function"){
+    try { recDest = AC.createMediaStreamDestination(); seg.connect(recDest); }   // the recorder hears exactly what you hear
+    catch(e){ recDest = null; }
+  }
   SAIDA = seg;
   verb = AC.createConvolver(); verb.buffer = impulse(1.9, 2.6);
   WET = AC.createGain(); WET.gain.value = BEATS[ST.beat].verb; verb.connect(WET); WET.connect(master);
+  // stereo arena-rock lead delay (active only in solo mode)
+  soloDelayIn = AC.createGain();
+  const dL = AC.createDelay(1.5), dR = AC.createDelay(1.5);
+  ECO.L = dL; ECO.R = dR; ajustaEco();
+  const dFiltL = biq("lowpass", 2300, .7), dFiltR = biq("lowpass", 2100, .7);
+  const dFbL = AC.createGain(), dFbR = AC.createGain();
+  dFbL.gain.value = .34; dFbR.gain.value = .32;
+  const dOutL = AC.createGain(), dOutR = AC.createGain();
+  dOutL.gain.value = .45; dOutR.gain.value = .45;
+  soloDelayIn.connect(dL); soloDelayIn.connect(dR);
+  dL.connect(dFiltL); dFiltL.connect(dFbL); dFbL.connect(dR);
+  dR.connect(dFiltR); dFiltR.connect(dFbR); dFbR.connect(dL);
+  if (AC.createStereoPanner){
+    const pL = AC.createStereoPanner(), pR = AC.createStereoPanner();
+    pL.pan.value = -.65; pR.pan.value = .65;
+    dFiltL.connect(dOutL); dOutL.connect(pL); pL.connect(master); pL.connect(verb);
+    dFiltR.connect(dOutR); dOutR.connect(pR); pR.connect(master); pR.connect(verb);
+  } else {
+    dFiltL.connect(dOutL); dOutL.connect(master);
+    dFiltR.connect(dOutR); dOutR.connect(master);
+  }
   // guitar → drive → amp cabinet, twice
   gIn = [amp(-.55), amp(.55)];
   aplicaGuitarra(true);
-  drumBus = AC.createGain(); drumBus.gain.value = .75; drumBus.connect(master);
+  drumBus = AC.createGain(); drumBus.gain.value = 1.55; drumBus.connect(master);   // the band about 4 dB under the guitar
   const dv = AC.createGain(); dv.gain.value = .17; drumBus.connect(dv); dv.connect(verb);
   // feedback (guitar to the sky): a sine that screams through the drive
   fbOsc = AC.createOscillator(); fbOsc.type = "sine"; fbOsc2 = AC.createOscillator(); fbOsc2.type = "sine";
@@ -439,6 +566,7 @@ function initAudio(){
   noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
   const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = rnd() * 2 - 1;
   preparaCordas();
+  carregaAudios();
 }
 /* build the string sounds for the guitar in your hands ahead of time (the rest are made when first needed) */
 function preparaCordas(){
@@ -471,33 +599,54 @@ function aplicaGuitarra(ja){
     set(a.res.frequency, A.res[0]); set(a.res.Q, A.res[1]); set(a.res.gain, A.res[2]);
     set(a.cap.frequency, A.cap[0]); set(a.cap.Q, A.cap[1]);
     set(a.out.gain, A.out);
+    if (a.pre2){
+      const p2 = ST.guitar === "v" ? 1.45 : ST.guitar === "single" ? 1.1 : .35;
+      set(a.pre2.gain, p2);
+    }
+    if (a.fizzCut){
+      set(a.fizzCut.gain, ST.guitar === "v" ? -3.8 : ST.guitar === "single" ? -2.2 : 0);
+    }
     const C = A.comp || [0, 1]; set(a.cmp.threshold, C[0]); set(a.cmp.ratio, C[1]);
   }
+  aplicaCabIR();
 }
 function amp(pan){
   const inp = AC.createGain();
-  // a little mid push before the drive keeps power chords tight; the rest is the same amp as before
-  // the pickup rolls off the very top before the drive (a real magnetic pickup does; the fizz starts there)
+  // pickup top roll-off + mid push before the 2-stage tube preamp
   const cap = biq("lowpass", 5600, 1.1);
-  const hp = biq("highpass", 95, .7), tight = biq("peaking", 820, .9, 3), pre = AC.createGain(); pre.gain.value = 5;
-  const sh = AC.createWaveShaper(); sh.curve = distCurve(); sh.oversample = "4x";
+  const hp = biq("highpass", 95, .7), tight = biq("peaking", 820, .9, 3), pre = AC.createGain(); pre.gain.value = 3.2;
+  // stage 1 tube overdrive -> interstage tightening (tames fizz) -> smoother stage 2 tube saturation
+  const sh1 = AC.createWaveShaper(); sh1.curve = distCurve(2.3, .05); sh1.oversample = "4x";
+  const midHP = biq("highpass", 115, .7), midLP = biq("lowpass", 3800, .7);
+  const pre2 = AC.createGain(); pre2.gain.value = 1.45;
+  const sh2 = AC.createWaveShaper(); sh2.curve = distCurve(2.2, -.04); sh2.oversample = "4x";
+  const dc = biq("highpass", 28, .7);
   const low = biq("lowshelf", 130, undefined, 2), mids = biq("peaking", 750, 1, -3), pres = biq("peaking", 2400, 1, 4);
-  // a 4x12 cabinet: the thump of the box, a steep fall above ~5 kHz (where the drive's fizz lives) and the
-  // dip a real speaker has just below it — a single filter used to let the fizz through
+  // fallback biquad cabinet (used only until the real IR loads)
   const res = biq("peaking", 110, 1.2, 3), cab = biq("lowpass", 4800, .54), cab2 = biq("lowpass", 4800, 1.31), cab3 = biq("lowpass", 7400, .7), notch = biq("peaking", 3300, 2, -2.5);
-  // the drive is a little lopsided on purpose (a tube's warmth) — which leaves a DC offset behind: take it out
-  const dc = biq("highpass", 25, .7);
-  // how hard you strum sets how loud this strum comes out of the amp (the drive alone would flatten it)
+  const cabDry = AC.createGain(); cabDry.gain.value = 1;
+  // real ConvolverNode cabinet IR (loaded from ./audio/ir-*.wav)
+  const cabIR = AC.createConvolver(); cabIR.normalize = false;   // calibraIR() sets the level
+  const cabWet = AC.createGain(); cabWet.gain.value = 0;
+  const cabSum = AC.createGain();
   const din = AC.createGain();
   const out = AC.createGain(); out.gain.value = .27;
   const cmp = AC.createDynamicsCompressor(); cmp.threshold.value = 0; cmp.ratio.value = 1; cmp.knee.value = 8; cmp.attack.value = .0015; cmp.release.value = .18;
-  inp.connect(cap); cap.connect(hp); hp.connect(tight); tight.connect(pre); pre.connect(sh); sh.connect(dc); dc.connect(low); low.connect(mids); mids.connect(pres);
-  pres.connect(res); res.connect(cab); cab.connect(cab2); cab2.connect(cab3); cab3.connect(notch); notch.connect(cmp); cmp.connect(din); din.connect(out);
+  inp.connect(cap); cap.connect(hp); hp.connect(tight); tight.connect(pre);
+  pre.connect(sh1); sh1.connect(midHP); midHP.connect(midLP); midLP.connect(pre2); pre2.connect(sh2); sh2.connect(dc);
+  dc.connect(low); low.connect(mids); mids.connect(pres);
+  // split into fallback cab & IR cab
+  pres.connect(res); res.connect(cab); cab.connect(cab2); cab2.connect(cab3); cab3.connect(notch); notch.connect(cabDry); cabDry.connect(cabSum);
+  pres.connect(cabIR); cabIR.connect(cabWet); cabWet.connect(cabSum);
+  const fizzCut = biq("peaking", 3100, 1.6, -3.5);   // tames upper-mid bee/fizz on fast high-gain strums
+  cabSum.connect(fizzCut); fizzCut.connect(cmp); cmp.connect(din); din.connect(out);
   let dst = out;
   if (AC.createStereoPanner){ const pn = AC.createStereoPanner(); pn.pan.value = pan; out.connect(pn); dst = pn; }
   const send = AC.createGain(); dst.connect(master); dst.connect(send); send.connect(verb);
+  const sSend = AC.createGain(); sSend.gain.value = 0; dst.connect(sSend); if (soloDelayIn) sSend.connect(soloDelayIn);
+  soloSend.push(sSend);
   ENVIO.push(send);   // reverb send: pulled back on chugs so they stay tight, open chords get the full room
-  AMPS.push({ cap, hp, tight, pre, low, mids, pres, res, cab, cab2, cab3, notch, cmp, din, out });
+  AMPS.push({ cap, hp, tight, pre, pre2, low, mids, pres, res, cab, cab2, cab3, notch, cabIR, cabDry, cabWet, fizzCut, cmp, din, out });
   return inp;
 }
 /* Karplus–Strong: a burst of noise in a delay line that loses a little each pass */
@@ -541,6 +690,7 @@ function choke(t, dur = .035){
 function tocaNotas(midis, vel, up, opt = {}){
   if (ST.pausado || REC.fim) return;   // your take is on screen, or its last seconds belong to the judges: the stage is quiet
   initAudio();
+  if (!AC) return;
   const t = AC.currentTime + .004, mute = clamp(opt.mute || 0);
   choke(t, opt.legato ? .02 : .035);
   const order = up ? midis.slice().reverse() : midis;
@@ -548,16 +698,19 @@ function tocaNotas(midis, vel, up, opt = {}){
   const tau = 2.5 * Math.pow(.022 / 2.5, mute);                       // seconds for the ring to fall away
   let corte = mute > .55 ? lerp(.38, .075, (mute - .55) / .45) : 0;   // palm stops the strings after this long
   if (corte && opt.isi) corte = Math.min(corte, Math.max(.045, opt.isi * .72));   // and always before the next stroke
-  const cut = (opt.brilho ? 9000 * Math.pow(4200 / 9000, mute) : 9000 * Math.pow(1700 / 9000, mute)) * lerp(1, .5, opt.quente || 0);   // by the neck: the warmer pickup
+  const isSolo = ST.mode === "solo";
+  // solo uses a warmer neck-pickup roll-off (~3400 Hz) instead of harsh 9 kHz fizz
+  const cut = (isSolo ? 3600 * Math.pow(1800 / 3600, mute) : 8200 * Math.pow(1700 / 8200, mute)) * lerp(1, .55, opt.quente || 0);
   // a chug hits the drive harder than an open chord: it should be the heaviest sound, not the quietest
   const aco = GUITARS[ST.guitar].voz === "violao", cheio = aco && midis.length > 3;
-  const nivel = (aco ? .5 + .5 * vel : .28 + .72 * vel) * (up ? .85 : 1) * (opt.legato ? .8 : 1) * (1 + mute * (aco ? .4 : 1.1)) * (cheio ? .62 : 1);
+  const nivel = (aco ? .5 + .5 * vel : .28 + .72 * vel) * (up ? .85 : 1) * (opt.legato ? .76 : 1) * (isSolo ? .84 : 1) * (1 + mute * (aco ? .4 : 1.1)) * (cheio ? .62 : 1);
   const espaco = mute > .5 ? (aco ? .006 : .004) : (cheio ? .013 : .011);   // a real strum sweeps the strings one after another
   // the gate: on the electrics an open chord rings, then stops clean (soft strums sooner, hard ones longer;
   // solo notes sing longer) instead of fizzing on for two seconds under everything that follows
   const gate = !aco && !corte ? (ST.mode === "solo" ? 1.8 : lerp(.7, 1.6, clamp(vel))) : 0;
   const fim = corte ? corte + .02 : gate ? gate + .02 : Math.min(2.3, tau * 5 + .1);
-  for (const e of ENVIO) e.gain.setTargetAtTime(lerp(1, .12, mute), t, mute > .5 ? .02 : .15);
+  for (const e of ENVIO) e.gain.setTargetAtTime(lerp(isSolo ? 1.25 : 1, .12, mute), t, mute > .5 ? .02 : .15);
+  for (const s of soloSend) s.gain.setTargetAtTime(isSolo && mute < .4 ? .34 : 0, t, .06);
   // the strength of the strum, after the drive (and after the acoustic's compressor): a soft strum is quieter, a hard one hits
   for (const a of AMPS){ a.din.gain.cancelScheduledValues(t - .003); a.din.gain.setTargetAtTime(lerp(aco ? .5 : .32, 1, clamp(vel)) * (opt.legato ? .92 : 1), t - .003, .004); }
   // solo notes that ring get a singer's vibrato after a moment (±12 cents, 5.6 per second)
@@ -572,8 +725,11 @@ function tocaNotas(midis, vel, up, opt = {}){
   for (let lado = 0; lado < 2; lado++){
     const lp = biq("lowpass", cut, .6); lp.connect(gIn[lado]);
     order.forEach((m, i) => {
-      const src = AC.createBufferSource(); src.buffer = ksBuf(m, lado);   // the guitar in your hands
-      const g = AC.createGain(), t0 = t + i * espaco + lado * .009, lv = nivel * (i ? .85 : 1);
+      const corda = pegaCorda(m, lado);
+      const src = AC.createBufferSource(); src.buffer = corda.buf;
+      src.playbackRate.value = corda.rate;
+      const hum = .94 + rnd() * .12;
+      const g = AC.createGain(), t0 = t + i * espaco + lado * .009, lv = nivel * (i ? .85 : 1) * hum;
       if (opt.legato){ g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(lv, t0 + .012); }
       else g.gain.setValueAtTime(lv, t0);
       if (mute > .02) g.gain.setTargetAtTime(0, t0 + .018, tau);
@@ -581,7 +737,7 @@ function tocaNotas(midis, vel, up, opt = {}){
       else if (gate){ const ate = Math.max(t0 + .05, t + gate - .09); g.gain.setValueAtTime(mute > .02 ? lv * Math.exp(-(ate - t0 - .018) / tau) : lv, ate); g.gain.linearRampToValueAtTime(0, t + gate); }
       if (vib) vib.connect(src.playbackRate);
       src.connect(g); g.connect(lp); src.start(t0); src.stop(t0 + fim);
-      voices.push({ src, g, m, t0, dur: src.buffer.duration, gate: !!gate });
+      voices.push({ src, g, m, t0, dur: src.buffer.duration / corda.rate, gate: !!gate, baseRate: corda.rate });
     });
   }
   LOG.push({ t: performance.now(), m: midis.slice(), mute, vel, up: !!up, legato: !!opt.legato }); if (LOG.length > 600) LOG.shift();
@@ -593,28 +749,67 @@ function nz(t, dur, filt, f, q, gain){
   g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
   s.connect(fl); fl.connect(g); g.connect(drumBus); s.start(t); s.stop(t + dur + .05);
 }
+/* the sampled kit comes out about 8 dB hotter than the built-in one: .38 brings it to the same level, so the
+   band sits the same in the mix with or without the /audio folder (opened as a local file, there's none) */
+const NIVEL_KIT = .38;
+function tocaDrum(buf, t, vol, jit = .03){
+  const s = AC.createBufferSource(); s.buffer = buf;
+  s.playbackRate.value = 1 + (rnd() - .5) * jit;
+  const g = AC.createGain(); g.gain.value = vol * NIVEL_KIT * (.95 + rnd() * .1);
+  s.connect(g); g.connect(drumBus); s.start(t);
+}
 function kick(t, v = 1){
+  if (AUDIO.drums.kick){ tocaDrum(AUDIO.drums.kick, t, 1.05 * v, .02); return; }
   const o = AC.createOscillator(), g = AC.createGain();
   o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(44, t + .12);
   g.gain.setValueAtTime(1.1 * v, t); g.gain.exponentialRampToValueAtTime(.0001, t + .36);
   o.connect(g); g.connect(drumBus); o.start(t); o.stop(t + .4);
 }
 function snare(t, v = 1){
+  if (AUDIO.drums.snare){ tocaDrum(AUDIO.drums.snare, t, .95 * v, .035); return; }
   nz(t, .18, "bandpass", 1900, .8, .75 * v);
   const o = AC.createOscillator(), g = AC.createGain(); o.type = "triangle"; o.frequency.value = 185;
   g.gain.setValueAtTime(.45 * v, t); g.gain.exponentialRampToValueAtTime(.0001, t + .1);
   o.connect(g); g.connect(drumBus); o.start(t); o.stop(t + .12);
 }
-const hat = (t, v = .5, open) => nz(t, open ? .22 : .045, "highpass", 7500, .7, .28 * v);
-const crash = (t, v = 1) => { nz(t, 1.7, "highpass", 3600, .5, .5 * v); nz(t, .9, "bandpass", 6200, 1, .25 * v); };
+const hat = (t, v = .5, open) => {
+  const b = open ? AUDIO.drums.hatO : AUDIO.drums.hatC;
+  if (b){ tocaDrum(b, t, (open ? .45 : .36) * v, .04); return; }
+  nz(t, open ? .22 : .045, "highpass", 7500, .7, .28 * v);
+};
+const crash = (t, v = 1) => {
+  if (AUDIO.drums.crash){ tocaDrum(AUDIO.drums.crash, t, .68 * v, .025); return; }
+  nz(t, 1.7, "highpass", 3600, .5, .5 * v); nz(t, .9, "bandpass", 6200, 1, .25 * v);
+};
 function cheer(){
   if (!AC) return;
-  const t = AC.currentTime, s = AC.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
-  const bp = biq("bandpass", 900, .8), g = AC.createGain();   // a crowd under the band, not over it
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.12, t + .35); g.gain.linearRampToValueAtTime(.08, t + 1.4); g.gain.linearRampToValueAtTime(0, t + 2.6);
-  const lfo = AC.createOscillator(); lfo.frequency.value = 7; const lg = AC.createGain(); lg.gain.value = .05;
-  lfo.connect(lg); lg.connect(g.gain);
-  s.connect(bp); bp.connect(g); g.connect(master); s.start(t); lfo.start(t); s.stop(t + 3); lfo.stop(t + 3);
+  const t = AC.currentTime;
+  if (AUDIO.cheer){
+    const s = AC.createBufferSource(); s.buffer = AUDIO.cheer;
+    const g = AC.createGain();
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.55, t + .25); g.gain.setValueAtTime(.55, t + 2.2); g.gain.linearRampToValueAtTime(0, t + 3.2);
+    s.connect(g); g.connect(master); s.start(t); s.stop(t + 3.3);
+    return;
+  }
+  // layered stereo arena crowd (vocal roar formants + diffused applause, no robotic LFO pulse)
+  const layers = [
+    { f: 520,  q: 1.4, pan: -.45, gain: .075, off: 0.00 },
+    { f: 1050, q: 1.6, pan:  .45, gain: .065, off: 0.17 },
+    { f: 2100, q: 1.2, pan: -.25, gain: .035, off: 0.39 },
+    { f: 3400, q: 0.9, pan:  .30, gain: .022, off: 0.61 },
+  ];
+  for (const L of layers){
+    const s = AC.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+    const bp = biq("bandpass", L.f, L.q), lp = biq("lowpass", 4200, .7), g = AC.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(L.gain, t + .45);
+    g.gain.linearRampToValueAtTime(L.gain * .72, t + 1.9);
+    g.gain.linearRampToValueAtTime(0, t + 3.1);
+    s.connect(bp); bp.connect(lp); lp.connect(g);
+    if (AC.createStereoPanner){ const pn = AC.createStereoPanner(); pn.pan.value = L.pan; g.connect(pn); pn.connect(master); pn.connect(verb); }
+    else { g.connect(master); g.connect(verb); }
+    s.start(t, L.off); s.stop(t + 3.2);
+  }
 }
 /* the three new beats (the Classic one, below, follows your style) */
 function batida(beat, s, b, t){
@@ -657,7 +852,8 @@ const DRUM = { t0: 0 };
 const BATIDAS = [];
 setInterval(() => {
   if (!AC) return;
-  const vivo = ST.drums && !ST.pausado && !REC.fim && performance.now() - ST.lastStrum < 7000;   // the band stops on the judges' crash
+  // the band stops on the judges' crash · during a take it keeps playing even if you stop, so the video never goes silent
+  const vivo = ST.drums && !ST.pausado && !REC.fim && (REC.on || performance.now() - ST.lastStrum < 7000);
   if (!vivo){ rodando = false; return; }
   if (!rodando){ rodando = true; nextT = AC.currentTime + .05; step = 0; DRUM.t0 = nextT; }
   while (nextT < AC.currentTime + .12){
@@ -782,13 +978,17 @@ function escolhePosicao(x, now){
 /* Chords change on your next strum — a ringing chord is never bent (that is what sounded out of
    tune). In the solo, moving the fret hand while a note still rings plays the new note as a
    hammer-on / pull-off: no pick needed, a little softer each time, like fast legato licks. */
+const ESCALA_EM = new Set([0, 2, 3, 5, 7, 8, 10]);   // E minor intervals relative to E
 function mudouPosicao(now){
   const q = NECK[ST.mode][ST.pos[ST.mode]];
   if (ST.mode === "power"){ ST.chordName = rotuloPos("power", q); ST.chordT = now - 400; }
   if (ST.mode !== "solo") return;
   ST.chordName = q.name; ST.chordT = now - 300;
   if (!AC || now - ST.lastStrumHit > 900 || ST.legatoVel < .22) return;
-  ST.legatoVel *= .86;
+  if (now - (ST.lastHammer || 0) < 95) return;   // prevents frantic chromatic machine-gunning from hand jitter
+  if (NECK === NECK_TODAS && !ESCALA_EM.has(((q.key - 40) % 12 + 12) % 12)) return;   // legato slides stay musical in E minor
+  ST.lastHammer = now;
+  ST.legatoVel *= .84;
   tocaNotas([q.key], ST.legatoVel, false, { legato: true, brilho: true, vibrato: true });
   SHOW.hammer(now);
   ST.lastStrumHit = now; ST.slideT = now;
@@ -836,7 +1036,7 @@ function expressao(now, dt, S, gap){
   EXP.vib += (vAlvo - EXP.vib) * (1 - Math.exp(-dt / .03));
   if (tocando){
     const r = Math.pow(2, (EXP.bend + EXP.vib) / 12), t = AC.currentTime;
-    if (Math.abs(r - EXP.r) > .0004){ for (const v of voices) v.src.playbackRate.setTargetAtTime(r, t, .012); EXP.r = r; }   // only when the pitch moves
+    if (Math.abs(r - EXP.r) > .0004){ for (const v of voices) v.src.playbackRate.setTargetAtTime((v.baseRate || 1) * r, t, .012); EXP.r = r; }   // only when the pitch moves
     if (EXP.bend < -1) seguraNotas(t);
   }
   if (EXP.bend < -7) grito("dive", "DIVE BOMB!", "whammy to the floor", "cyan", 300, 8000, now);
@@ -999,7 +1199,8 @@ function detectaPulo(shMid, now, dt, gap, S){
   const vy = (shMid.y - BODY.prevShY) / dt / S; BODY.prevShY = shMid.y;
   const up = (BODY.baseY - shMid.y) / S;
   const sobeDePe = SHOW.base ? (SHOW.base - shMid.y) / S : up;   // measured from standing, so getting up off your knees isn't a jump
-  if (up > .32 && sobeDePe > .22 && vy < -1.0 && now - ST.lastJump > 1300) pulo(now);
+  // walking up to the camera also lifts the shoulders in the picture: a jump doesn't move you nearer or sideways
+  if (up > .32 && sobeDePe > .22 && vy < -1.0 && now - ST.lastJump > 1300 && !(ST.input === "camera" && (ANDA.anda > .15 || Math.abs(ANDA.ds) > .2))) pulo(now);
   BODY.baseY += (shMid.y - BODY.baseY) * (up < .15 ? .04 : .005);
 }
 function pulo(now){
@@ -1120,7 +1321,7 @@ const SHOW = {
     const dt = this.sT ? clamp((t - this.sT) / 1000, 0, .5) : 0; this.sT = t;
     if (!this.sBase) this.sBase = sN;
     this.sNow = sN;
-    if (sN > this.sBase * 1.5){ this.perto += dt; if (this.perto > .35) grito("face", "IN YOUR FACE!", "face melter", "pink", 600, 15000); }
+    if (sN > this.sBase * 1.5){ this.perto += dt; if (this.perto > .35 && t - ST.lastStrum < 1500) grito("face", "IN YOUR FACE!", "face melter", "pink", 600, 15000); }   // only while you play: walking up to the laptop isn't a trick
     else { this.perto = 0; this.sBase += (sN - this.sBase) * (1 - Math.exp(-dt / 5)); }
   },
   corpo(P, now, S, shMid, dt, gap){   // knee drops and wide power stances, while playing
@@ -1316,6 +1517,7 @@ function onPose(res, tTeste){
   const hx = (lm[23].x + lm[24].x) / 2, hy = (lm[23].y + lm[24].y) / 2, fr = paraTela(filtra("ref", hx, hy, t, true));
   P.ref = { x: fr.x, y: fr.y, v: Math.min(vis(lm[23]), vis(lm[24])) };
   SHOW.tamanho(Math.hypot(lm[11].x - lm[12].x, (lm[11].y - lm[12].y) * .75), t);
+  enquadraCamera(lm, t);
   // the fretting wrist as the camera saw it, unsmoothed, against the shoulders: a vibrato is a fast shake
   // the smoothing filters would iron out (taken before the 9:16 framing, so it reads the same in both)
   { const q = lm[LM[BODY.fretK || "lWr"]], r = paraTela({ x: q.x, y: q.y }), sm = mid(P.lSh, P.rSh), s0 = Math.max(8, dist(P.lSh, P.rSh));
@@ -1390,6 +1592,7 @@ async function ligaCamera(){
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 60 }, facingMode: "user" }, audio: false });
     video.srcObject = stream; await video.play();
+    acordaAudio();
     if (video.videoWidth && video.videoHeight) video.style.height = Math.round(168 * video.videoHeight / video.videoWidth) + "px";
     $("intro").style.display = "none";
     estado("loading body tracking…");
@@ -1528,9 +1731,11 @@ function desenhaLuzes(t, flash){
 }
 function desenhaAmps(t, flash){
   const aw = LH ? Math.min(W * .085, 108) : Math.min(W * .12, 150), ah = aw * .72, chao = H * .87;
+  const semAmp = camNoVideo() ? (quadroCamera().esq ? 0 : 1) : -1;   // the amp stack where your camera box sits makes way for it
   if (LH){   // amps as square ruled boxes, speakers as rings that kick with the beat; the floor is a white band rule
     ctx.lineWidth = 1.5;
     for (const lado of [0, 1]){
+      if (lado === semAmp) continue;
       const x0 = lado ? W - W * .035 - aw : W * .035;
       for (let k = 0; k < 2; k++){
         const y0 = chao - ah * (k + 1) - k * 4;
@@ -1548,6 +1753,7 @@ function desenhaAmps(t, flash){
   }
   ctx.font = "11px " + FONT; ctx.textAlign = "center"; ctx.textBaseline = "middle";
   for (const lado of [0, 1]){
+    if (lado === semAmp) continue;
     const x0 = lado ? W - W * .035 - aw : W * .035;
     const tre = (rnd() - .5) * flash * 3;
     for (let k = 0; k < 2; k++){
@@ -1955,7 +2161,7 @@ function desenhaHUD(t, now){
   desenhaCard(now, big);
   // help
   ctx.font = "12px " + FONT; ctx.fillStyle = "rgba(220,200,240,.6)";
-  if (SHOW.card || REC.armado){}   // a take waiting for you has its own words
+  if (SHOW.card || REC.armado || REC.on){}   // a take waiting for you has its own words; during a take, tips go on the glass
   else if (ST.input === "camera" && now - BODY.seen > 1200){
     ctx.font = "15px " + FONT; ctx.fillStyle = "rgba(255,243,224,.85)";
     ctx.fillText("Step back until the camera sees you from the hips up", W / 2, H * .5);
@@ -2058,7 +2264,7 @@ function desenhaHUDLH(t, now){
   desenhaCardLH(now);
   // help (centred: it's the empty state)
   ctx.textAlign = "center";
-  if (SHOW.card || REC.armado){}
+  if (SHOW.card || REC.armado || REC.on){}
   else if (ST.input === "camera" && now - BODY.seen > 1200){
     manchete("Step back until the camera sees you from the hips up", W / 2, H * .5, 24, "#fff", "center");
     ctx.font = "400 13px " + FONT; ctx.fillStyle = BR(.85); ctx.fillText("Strum near your hip · slide your other hand along the neck", W / 2, H * .5 + 30);
@@ -2123,6 +2329,7 @@ function frame(now){
   desenhaLuzes(t, ST.flash);
   desenhaAmps(t, ST.flash);
   if (VERT) desenhaContagem(now);
+  desenhaCamera();
   if (BODY.ok) desenhaJogador(t, now, ST.flash);
   // particles
   ctx.save(); if (!LH) ctx.globalCompositeOperation = "lighter"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
@@ -2156,16 +2363,6 @@ const restaTake = () => REC.MAX - REC.CARTAO - (performance.now() - REC.t0) / 10
 function rr(x, y, w, h, r){ ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 function desenhaVertical(t, now){
   if (LH){ desenhaVerticalLH(t, now); return; }
-  // you, small in the corner (mirrored, like a selfie)
-  if (camOn && video.readyState >= 2){
-    const w = W * .3, h = w * video.videoHeight / video.videoWidth, x = W - w - 16, y = H - h - 70;
-    ctx.save(); rr(x, y, w, h, 12); ctx.clip();
-    ctx.translate(x + w, y); ctx.scale(-1, 1); ctx.drawImage(video, 0, 0, w, h);
-    ctx.restore();
-    ctx.strokeStyle = "rgba(255,61,127,.9)"; ctx.lineWidth = 2; rr(x, y, w, h, 12); ctx.stroke();
-    ctx.fillStyle = "#ff3d7f"; ctx.font = "700 9px " + FONT; ctx.textAlign = "left"; ctx.textBaseline = "middle";
-    ctx.fillText("● LIVE", x + 8, y + 12);
-  }
   // title card at the bottom
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   ctx.font = "700 13px " + FONT; ctx.fillStyle = "rgba(255,243,224,.85)";
@@ -2174,36 +2371,96 @@ function desenhaVertical(t, now){
   ctx.fillText("no guitar was harmed · played with the body", W / 2, H - 18);
   aroDosBracos("rgba(255,179,71,.95)");
 }
-/* while a take waits for you, its words go on the glass over the stage — never in the video */
+/* the glass over the stage: words for you, never in the video. While a take waits for you: R U READY? as you
+   walk back, HAVE FUN once you're on your spot (strum and it starts). During a take: the camera tips. */
 const TOPO = { sujo: false };
+function dicaCamera(now){
+  if (ST.input !== "camera") return null;
+  if (now - BODY.seen > 1200) return ["Step back until the camera sees you from the hips up", "strum near your hip · slide your other hand along the neck"];
+  if (BODY.ok && !BODY.hv) return [null, "tip: step back a little so the camera sees your hips"];
+  return null;
+}
 function desenhaEspera(now){
-  if (!(REC.armado && VERT) && !TOPO.sujo) return;
+  const dica = VERT && REC.on && !REC.fim ? dicaCamera(now) : null, espera = REC.armado && VERT;
+  if (!espera && !dica && !TOPO.sujo) return;
   const c0 = ctx; ctx = ctxTop;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cvTop.width, cvTop.height); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  TOPO.sujo = REC.armado && VERT;
-  if (TOPO.sujo){
+  TOPO.sujo = espera || !!dica;
+  ctx.save();
+  if (espera){
     const pr = REC.pronto, cam = ST.input === "camera", pul = .5 + .5 * Math.sin(now / 1000 * TAU * 1.4);
+    const pop = pr ? 1 + .3 * Math.max(0, 1 - (now - (REC.prontoT || 0)) / 260) : 1 + .04 * pul;   // HAVE FUN pops in; R U READY? breathes
     const linha2 = pr ? "the take starts on your first strum" : cam ? "walk back to your spot · the stage waits for you" : "get ready…";
     const linha3 = (cam ? "both arms up to end it · " : "") + "up to " + REC.MAX + " s · ends on the judges' card";
-    ctx.save();
     if (LH){
       ctx.textBaseline = "alphabetic";
-      ctx.globalAlpha = pr ? .8 + .2 * pul : 1;
-      manchete(pr ? "Strum to start" : "Get in position", W / 2, H * .47, 46, "#fff", "center");
-      ctx.globalAlpha = 1;
-      rotulo(sub1(linha2.replace("…", "")), W / 2, H * .47 + 38, 11, BR(.85), .16, "center");
-      rotulo(sub1(linha3), W / 2, H * .47 + 58, 9.5, BR(.75), .12, "center");
+      ctx.save(); ctx.translate(W / 2, H * .47); ctx.scale(pop, pop);
+      manchete(pr ? "Have fun" : "R U READY?", 0, 0, 52, "#fff", "center");
+      ctx.restore();
+      rotulo(sub1(linha2.replace("…", "")), W / 2, H * .47 + 40, 11, BR(.85), .16, "center");
+      rotulo(sub1(linha3), W / 2, H * .47 + 60, 9.5, BR(.75), .12, "center");
     } else {
       ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.shadowColor = "rgba(0,0,0,.85)"; ctx.shadowBlur = 12;
-      ctx.font = "900 " + (pr ? 46 + pul * 4 : 40) + "px " + FONT;
-      ctx.fillStyle = pr ? "rgba(255,179,71," + (.75 + .25 * pul) + ")" : "rgba(255,243,224,.95)";
-      ctx.fillText(pr ? "STRUM TO START" : "GET IN POSITION", W / 2, H * .45);
-      ctx.font = "13px " + FONT; ctx.fillStyle = "rgba(255,243,224,.88)"; ctx.fillText(linha2, W / 2, H * .45 + 42);
-      ctx.font = "11px " + FONT; ctx.fillStyle = "rgba(220,200,240,.7)"; ctx.fillText(linha3, W / 2, H * .45 + 64);
+      ctx.save(); ctx.translate(W / 2, H * .45); ctx.scale(pop, pop);
+      ctx.font = "900 " + (pr ? 62 : 54) + "px " + FONT;
+      ctx.fillStyle = pr ? "rgba(255,179,71," + (.8 + .2 * pul) + ")" : "rgba(255,243,224,.96)";
+      ctx.fillText(pr ? "HAVE FUN" : "R U READY?", 0, 0);
+      ctx.restore();
+      ctx.font = "13px " + FONT; ctx.fillStyle = "rgba(255,243,224,.88)"; ctx.fillText(linha2, W / 2, H * .45 + 48);
+      ctx.font = "11px " + FONT; ctx.fillStyle = "rgba(220,200,240,.7)"; ctx.fillText(linha3, W / 2, H * .45 + 70);
     }
-    ctx.restore();
+  } else if (dica){   // a tip during the take, where only you see it
+    if (LH){
+      ctx.textBaseline = "alphabetic";
+      if (dica[0]){ manchete(dica[0], W / 2, H * .5, 24, "#fff", "center"); ctx.font = "400 13px " + FONT; ctx.fillStyle = BR(.85); ctx.textAlign = "center"; ctx.fillText(sub1(dica[1]), W / 2, H * .5 + 30); }
+      else { ctx.font = "400 12px " + FONT; ctx.fillStyle = BR(.85); ctx.textAlign = "center"; ctx.fillText(sub1(dica[1]), W / 2, H * .8); }
+    } else {
+      ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.shadowColor = "rgba(0,0,0,.85)"; ctx.shadowBlur = 10;
+      if (dica[0]){ ctx.font = "15px " + FONT; ctx.fillStyle = "rgba(255,243,224,.9)"; ctx.fillText(dica[0], W / 2, H * .5); ctx.font = "12px " + FONT; ctx.fillStyle = "rgba(220,200,240,.75)"; ctx.fillText(dica[1], W / 2, H * .5 + 26); }
+      else { ctx.font = "12px " + FONT; ctx.fillStyle = "rgba(220,200,240,.8)"; ctx.fillText(dica[1], W / 2, H * .8); }
+    }
   }
+  ctx.restore();
   ctx = c0;
+}
+/* You, in the 9:16 video. The camera's picture is wide and you're only its middle third, so the box stands
+   upright and crops around you (it follows you sideways). It sits low on the side the neck points to — the
+   guitar's body is on the other — and above the strip where Reels and TikTok lay their caption, clear of
+   their buttons on the right. Drawn behind the player: the guitar passes in front of it. */
+const CAM = { cx: .5, ok: false, t: 0 };
+function enquadraCamera(lm, t){   // the raw landmarks, as the tracker saw the mirrored (selfie) picture
+  let x = 0, n = 0;
+  for (const i of [0, 11, 12, 23, 24]){ const q = lm[i]; if (q && (q.visibility === undefined || q.visibility > .5)){ x += q.x; n++; } }
+  if (!n) return;
+  x /= n;
+  const dt = CAM.t ? clamp((t - CAM.t) / 1000, 0, 1) : 1; CAM.t = t;
+  CAM.cx = CAM.ok ? CAM.cx + (x - CAM.cx) * (1 - Math.exp(-dt / .6)) : x; CAM.ok = true;
+}
+const camNoVideo = () => VERT && camOn && video.readyState >= 2 && video.videoWidth > 0;
+function quadroCamera(){
+  const w = W * .25, h = w * 4 / 3, esq = !ST.canhoto;   // right-handed: the neck points left, the body sits right
+  return { w, h, esq, x: esq ? 24 : W - 70 - w, y: H * .828 - h };
+}
+function desenhaCamera(){
+  if (!camNoVideo()) return;
+  const { x, y, w, h } = quadroCamera(), vw = video.videoWidth, vh = video.videoHeight;
+  let sh = vh, sw = vh * 3 / 4; if (sw > vw){ sw = vw; sh = vw * 4 / 3; }   // the picture's full height, 3:4
+  const sx = clamp((1 - CAM.cx) * vw - sw / 2, 0, vw - sw), sy = (vh - sh) / 2;   // the video's pixels aren't mirrored
+  ctx.save();
+  if (LH){ ctx.beginPath(); ctx.rect(x, y, w, h); } else rr(x, y, w, h, 12);
+  ctx.clip();
+  ctx.translate(x + w, y); ctx.scale(-1, 1); ctx.drawImage(video, sx, sy, sw, sh, 0, 0, w, h);
+  ctx.restore();
+  if (LH){   // square, ruled in white, the live mark on a white tag
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.strokeRect(x, y, w, h);
+    ctx.fillStyle = "#fff"; ctx.fillRect(x, y, 52, 18);
+    ctx.fillStyle = "#ff383c"; ctx.beginPath(); ctx.arc(x + 9, y + 9, 3.5, 0, TAU); ctx.fill();
+    ctx.textBaseline = "alphabetic"; rotulo("Live", x + 17, y + 12.5, 9, "#ed0005", .14);
+  } else {
+    ctx.strokeStyle = "rgba(255,61,127,.9)"; ctx.lineWidth = 2; rr(x, y, w, h, 12); ctx.stroke();
+    ctx.fillStyle = "#ff3d7f"; ctx.font = "700 9px " + FONT; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    ctx.fillText("● LIVE", x + 8, y + 12);
+  }
 }
 /* the last seconds of a take, big behind the player — readable from across the room */
 function desenhaContagem(now){
@@ -2218,7 +2475,7 @@ function desenhaContagem(now){
   } else {
     ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.font = "900 " + Math.round((fim ? 280 : 230) * pop) + "px " + FONT;
-    ctx.fillStyle = "rgba(255,179,71," + ((fim ? .55 : .32) * (1 - .35 * f)) + ")";
+    ctx.fillStyle = (AZ ? "rgba(205,215,255," : "rgba(255,179,71,") + ((fim ? .55 : .32) * (1 - .35 * f)) + ")";
     ctx.fillText(String(n), W / 2, H * .52);
     ctx.restore();
   }
@@ -2232,16 +2489,6 @@ function aroDosBracos(cor){
   ctx.restore();
 }
 function desenhaVerticalLH(t, now){
-  if (camOn && video.readyState >= 2){   // you in the corner: square, ruled in white, with the live mark on a white tag
-    const w = W * .3, h = w * video.videoHeight / video.videoWidth, x = W - w - 16, y = H - h - 70;
-    ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
-    ctx.translate(x + w, y); ctx.scale(-1, 1); ctx.drawImage(video, 0, 0, w, h);
-    ctx.restore();
-    ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.strokeRect(x, y, w, h);
-    ctx.fillStyle = "#fff"; ctx.fillRect(x, y, 52, 18);
-    ctx.fillStyle = "#ff383c"; ctx.beginPath(); ctx.arc(x + 9, y + 9, 3.5, 0, TAU); ctx.fill();
-    ctx.textBaseline = "alphabetic"; rotulo("Live", x + 17, y + 12.5, 9, "#ed0005", .14);
-  }
   ctx.textBaseline = "alphabetic";
   // a white strip at the foot of the video: the bands alternate, blue stage then white
   ctx.fillStyle = "#fff"; ctx.fillRect(0, H - 50, W, 50);
@@ -2299,7 +2546,7 @@ function prontoParaGravar(now){
   // if the camera can't see them) — so the hand swinging as you walk back never starts the take
   if (!REC.pronto){
     REC.pronto = now - REC.armT > (cam ? 1500 : 800) && visto && (!cam || (ANDA.parado > .6 && (BODY.hv || ANDA.parado > 2.5)));
-    if (REC.pronto) REC.lugar = { x: ANDA.x, s: ANDA.s };   // ready on this spot
+    if (REC.pronto){ REC.lugar = { x: ANDA.x, s: ANDA.s }; REC.prontoT = now; }   // ready on this spot
   }
   // walked off again: on the move, or clearly away from that spot (a step aside, or nearer or further from the camera)
   else if (cam && (!visto || ANDA.anda > .5 || Math.abs(ANDA.x - REC.lugar.x) / ANDA.s > .6 || Math.abs(Math.log(ANDA.s / REC.lugar.s)) > .2)) REC.pronto = false;
@@ -2408,7 +2655,7 @@ function escolheBeat(id, anuncia){
   const B = BEATS[id];
   ST.beat = id;
   try { localStorage.setItem("ag.beat", id); } catch(e){}
-  STEP = 60 / B.bpm / 2; DRUM.t0 = nextT;
+  STEP = 60 / B.bpm / 2; DRUM.t0 = nextT; ajustaEco();
   ST.riffId = B.riff || "rock"; ST.riffNext = null; ST.riffPos = -1;
   if (AC && WET) WET.gain.setTargetAtTime(B.verb, AC.currentTime, .3);
   $("bBeat").textContent = "beat: " + B.name.toLowerCase() + " ▾";
@@ -2488,12 +2735,14 @@ document.querySelectorAll("#bar [data-mode]").forEach(b => b.onclick = () => {
 $("bHand").onclick = e => { ST.canhoto = !ST.canhoto; e.target.textContent = ST.canhoto ? "left-handed" : "right-handed"; BODY.prevT = 0; BODY.tr.prevP = null; e.target.blur(); };
 $("bDrums").onclick = e => { ST.drums = !ST.drums; e.target.classList.toggle("on", ST.drums); e.target.textContent = ST.drums ? "drums on" : "drums off"; e.target.blur(); };
 $("bCam").onclick = e => { e.target.blur(); if (ST.input === "camera") usaMouse(true); else ligaCamera(); };
+for (const ev of ["pointerdown", "touchstart", "click", "keydown"]) addEventListener(ev, acordaAudio, { passive: true });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) acordaAudio(); });
 $("bStart").onclick = ligaCamera;
 $("bMouse").onclick = () => usaMouse(true);
 addEventListener("resize", resize);
 resize();
 requestAnimationFrame(frame);
-window.__ag = { ST, BODY, REC, ANDA, entraVertical, saiVertical, camTest: v => { camOn = v; }, onPose, processPose, usaMouse, setInput: m => { ST.input = m; BODY.prevT = 0; BODY.tr.prevP = null; zeraFiltros(); }, NECK, ZONAS, LOG, PICK, SHOW, QUADRO, GUITARS, escolheBraco, neck: () => NECK, zonas: () => ZONAS, BEATS, escolheGuitarra, escolheBeat, acordeAtual, acordeRiff, AMPS, saida: () => SAIDA, ac: () => AC, toca: (m, v, up, o) => tocaNotas(m, v, up, o), acorde, initAudio, EXP, voices: () => voices, palco: () => PALCO,
+window.__ag = { ST, BODY, REC, ANDA, entraVertical, saiVertical, camTest: v => { camOn = v; }, onPose, processPose, usaMouse, setInput: m => { ST.input = m; BODY.prevT = 0; BODY.tr.prevP = null; zeraFiltros(); }, NECK, ZONAS, LOG, PICK, SHOW, QUADRO, GUITARS, escolheBraco, neck: () => NECK, zonas: () => ZONAS, BEATS, escolheGuitarra, escolheBeat, acordeAtual, acordeRiff, AMPS, saida: () => SAIDA, ac: () => AC, toca: (m, v, up, o) => tocaNotas(m, v, up, o), acorde, initAudio, EXP, voices: () => voices, palco: () => PALCO, AUDIO,
   // tests: how far (in camera units) the strumming hand is from the strings, at u shoulder widths along them
   maoParaCorda: (u = -.2) => { const B = BODY, d = B.dir; let n = { x: -d.y, y: d.x }; if (n.y < 0) n = { x: -n.x, y: -n.y };
     const vw = video.videoWidth || 640, vh = video.videoHeight || 480, va = vw / vh, sa = W / H;
