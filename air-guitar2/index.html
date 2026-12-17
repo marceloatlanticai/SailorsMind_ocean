@@ -2613,6 +2613,7 @@ function desenhaHUD(t, now){
   }
   // callouts: one at a time, each pops in, tilts a little and floats away
   const by = VERT ? H * .66 : H * .42;
+  if (ENSAIO && DICAS.el && DICAS.el.classList.contains("on")){ SHOW.fila.length = 0; SHOW.banner = null; }
   if (!SHOW.banner && SHOW.fila.length && !(ATL && SHOW.card)) SHOW.banner = Object.assign(SHOW.fila.shift(), { t0: now });
   const bis = (now - ST.encoreT) / 1000;
   if (bis >= 0 && bis < 3.2 && !SHOW.card){
@@ -2734,6 +2735,7 @@ function desenhaHUDLH(t, now){
   ctx.fillText(ST.beat === "classic" ? "The band plays " + SHOW.estilo.toLowerCase() : frase(BEATS[ST.beat].name) + " beat · " + BEATS[ST.beat].bpm + " bpm · " + frase(GUITARS[ST.guitar].name), x0, y + 32);
   // callouts: a label that names the trick, a big headline that tells it
   const by = VERT ? H * .72 : H * .58, bx = x0;
+  if (ENSAIO && DICAS.el && DICAS.el.classList.contains("on")){ SHOW.fila.length = 0; SHOW.banner = null; }
   if (!SHOW.banner && SHOW.fila.length && !(ATL && SHOW.card)) SHOW.banner = Object.assign(SHOW.fila.shift(), { t0: now });
   const bis = (now - ST.encoreT) / 1000;
   if (bis >= 0 && bis < 3.2 && !SHOW.card){
