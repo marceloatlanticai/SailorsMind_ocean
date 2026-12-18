@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PUNCH A BILLIONAIRE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#05060c;overflow:hidden;font-family:'Press Start 2P',monospace;color:#fff}
+  #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+  canvas#game{height:100vh;width:auto;aspect-ratio:9/16;max-width:100vw;image-rendering:pixelated;display:block;background:#0b1020}
+  #start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:rgba(5,6,12,.88);text-align:center;padding:24px;z-index:5}
+  #start h1{font-size:clamp(18px,3.4vw,34px);line-height:1.5;color:#ffcc33;text-shadow:4px 4px 0 #d1323a}
+  #start p{font-size:clamp(8px,1.1vw,11px);line-height:2;color:#cfd3ff;max-width:560px}
+  .btn{font-family:inherit;font-size:clamp(11px,1.4vw,15px);padding:18px 26px;background:#d1323a;color:#fff;border:4px solid #fff;cursor:pointer;box-shadow:6px 6px 0 #000}
+  .btn:hover{background:#ff4450}
+  .link{font-family:inherit;font-size:10px;background:none;border:none;color:#9fd3ff;cursor:pointer;text-decoration:underline}
+  #ui{position:fixed;right:14px;bottom:14px;display:flex;flex-direction:column;gap:8px;align-items:flex-end;z-index:4;font-size:9px}
+  #ui .small{font-family:inherit;font-size:9px;padding:9px 12px;background:#111628;color:#fff;border:2px solid #fff;cursor:pointer}
+  #ui .small.rec{background:#d1323a}
+  #ui label{display:flex;gap:8px;align-items:center;background:#111628;padding:8px 10px;border:2px solid #333a5a}
+  #err{color:#ff7b7b;font-size:10px;line-height:1.8;max-width:520px}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="game" width="1080" height="1920"></canvas></div>
+
+<div id="start">
+  <h1>PUNCH A<br>BILLIONAIRE</h1>
+  <p>Stand back so your shoulders and both arms are in frame.<br>Jab, cross and uppercut at the camera.<br>Every hit redistributes a little wealth.</p>
+  <button class="btn" id="btnCam">START CAMERA</button>
+  <button class="link" id="btnKeys">no camera? play with keyboard (A / D / W)</button>
+  <div id="err"></div>
+</div>
+
+<div id="ui">
+  <label>SENS <input type="range" id="sens" min="0.5" max="2" step="0.05" value="1"></label>
+  <button class="small" id="btnTimer">⏱ TIMER: ON</button>
+  <button class="small" id="btnRec">● REC 9:16</button>
+  <button class="small" id="btnReset">↺ REMATCH (R)</button>
+</div>
+
+<video id="cam" playsinline muted style="display:none"></video>
+
+<script type="module">
+// ============================================================
+//  PUNCH A BILLIONAIRE — Atlantic
+//  Fictional character. Any resemblance is the point of satire,
+//  not a portrait of anyone real.
+// ============================================================
+const W = 1080, H = 1920;
+const cv = document.getElementById('game');
+const ctx = cv.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+
+const FONT = "'Press Start 2P', monospace";
+const BOSSES = [
+  { id:'old', style:'old', name:'CHET BILLINGTON IV', title:'OLD MONEY • 5TH GENERATION', worth:412e9,
+    skin:'#f1c09a', skinShade:'#d89a74', skinDark:'#b87556', iris:'#233a7a', goldTeeth:[4],
+    eyewear:'readers', eyewearFall:20, eyewearY:560,
+    bio:["Great-great-grandpa owned the railroad,","the bank and the whole town.","Chet never had a job. He had 'positions'."],
+    intro:"YOU CAN'T TOUCH ME. I'M TOO BIG TO FAIL.", start:"BRING IT. I HAVE INSURANCE.",
+    ko:"OK OK... I'LL PAY MY TAXES.", timeup:"HA! STILL RICH. SEE YOU NEVER.",
+    lines:["MY STOCK OPTIONS!","I'LL JUST BUY THIS GAME.","CALL MY LAWYERS!","THIS IS A HOSTILE TAKEOVER!",
+      "I PAID ZERO TAXES FOR THIS FACE!","MY YACHT HAS A YACHT!","TRICKLE DOWN! TRICKLE DOWN!",
+      "MY BUTLER WILL HEAR ABOUT THIS!","NOT THE GOLD TOOTH!","I'M BASICALLY A SMALL COUNTRY!",
+      "GRANDPA DIDN'T BUILD THIS FOR YOU!","I'LL SUE YOUR GREAT-GRANDCHILDREN!"] },
+  { id:'tech', style:'tech', name:'KAI ZENITH', title:'FOUNDER & CEO OF ZENITH.AI', worth:280e9,
+    skin:'#efc3a0', skinShade:'#d6a07c', skinDark:'#b17a58', iris:'#2b6b3a', goldTeeth:[],
+    eyewear:'visor', eyewearFall:75, eyewearY:700,
+    bio:["Says he started in a garage.","The garage was on Dad's 40-room estate.","His AI fired 12,000 people and wrote his apology."],
+    intro:"I FAILED UPWARD. TWICE.", start:"LET'S DISRUPT SOME FACES.",
+    ko:"OK... I'LL OPEN SOURCE MY MONEY.", timeup:"I'LL POST A THREAD ABOUT THIS.",
+    lines:["MY AI WILL GENERATE AN APOLOGY.","THIS PUNCH ISN'T SCALABLE!","I'M DISRUPTING MY OWN FACE!",
+      "THIS IS A BETA FACE!","CAN WE CIRCLE BACK?","MY VCs WILL HEAR ABOUT THIS!","THAT'S NOT ON THE ROADMAP!",
+      "I STARTED IN A GARAGE! (A NICE ONE)","I DID 3 PODCASTS ABOUT FAILURE!","WE'RE STILL IN STEALTH MODE!",
+      "PLEASE RATE THIS PUNCH 1 TO 5.","THIS VIOLATES THE TERMS OF SERVICE!"] },
+  { id:'heir', style:'heir', name:'ENZO MONTEGRAZIA', title:'HEIR • 23 • 7 FERRARIS', worth:96e9,
+    skin:'#d79a6a', skinShade:'#b97a4c', skinDark:'#965a34', iris:'#4a2a12', goldTeeth:[1,4],
+    eyewear:'shades', eyewearFall:75, eyewearY:700,
+    bio:["Got a Ferrari every birthday since 16.","Crashed four. Dad bought the dealership.","Calls himself 'self-made' on his podcast."],
+    intro:"BRO. DO YOU KNOW WHO MY DAD IS?", start:"CAREFUL, BRO. THIS FACE IS INSURED.",
+    ko:"OK OK... I'LL SELL ONE FERRARI.", timeup:"BRB. BUYING ANOTHER FERRARI.",
+    lines:["NOT THE FACE! IT'S INSURED!","DO YOU KNOW WHO MY DAD IS?","MY DAD WILL BUY YOUR DAD!",
+      "I'M AN ENTREPRENEUR! (DAD'S MONEY)","THESE SHADES COST MORE THAN YOUR CAR!","BRO, I HAVE A FERRARI!",
+      "MY TRUST FUND HAS A TRUST FUND!","THIS IS SO NOT VIBES!","I'M CALLING MOM'S LAWYER!",
+      "I'VE NEVER BEEN ON A BUS!","WAIT... IS THIS WHAT WORK FEELS LIKE?","I'LL HAVE YOU UNFOLLOWED!"] }
+];
+let BOSS = BOSSES[0];
+function pickBoss(){
+  const pool = BOSSES.filter(b=>b!==BOSS);
+  BOSS = pool[(Math.random()*pool.length)|0];
+}
+const ROUND_TIME = 120;
+const TOUGHNESS = 6;   // ~6x more punches to K.O.
+const VIS = 4;         // visual damage progresses over the longer fight
+
+// ---------------- palette ----------------
+const C = {
+  skin:'#f1c09a', skinShade:'#d89a74', skinDark:'#b87556', out:'#2a1a14',
+  hair:'#dcdce6', hairShade:'#a2a2b2', hairHi:'#ffffff', brow:'#8c8c9c',
+  goggle:'#1b1e2b', lens:'#2e7dd6', lensHi:'#9fd3ff', strap:'#33343f',
+  eyeW:'#ffffff', pupil:'#233a7a', bruise:'#6e3488', bruise2:'#a65fbf',
+  mouth:'#5a1020', teeth:'#fffdf0', gold:'#ffcc33', goldDark:'#c78a12',
+  stache:'#cfcfda', stacheShade:'#a5a5b3', bow:'#e0283a', bowDark:'#9c1626',
+  shirt:'#ffffff', suit:'#1f2a44', suitHi:'#2e3d60', red:'#d1323a'
+};
+
+// ---------------- game state ----------------
+let G;
+function newGame(){
+  pickBoss();
+  G = {
+    state: camOn ? 'setup' : 'ready',   // setup | guard | count | ready | fight | ko | timeup
+    okT: 0, frenzyT: 99, lastBeep: -1,
+    hp: 100, time: ROUND_TIME, stateT: 0,
+    hitsL: 0, hitsR: 0, hitsU: 0, total: 0,
+    missing: [false,false,false,false,false,false], toothOrder: [1,4,3,0,5,2],
+    goggleOff: false, redistributed: 0,
+    combo: 0, lastHitT: -9, squint: 0, mouthOpen: 0, flash: 0,
+    say: BOSS.intro, sayT: 99,
+    head: { x:0, y:0, vx:0, vy:0, r:0, vr:0, sx:1, sy:1 },
+    shake: 0
+  };
+  particles.length = 0; bursts.length = 0;
+}
+const particles = [], bursts = [];
+
+// ============================================================
+//  PIXEL FACE (48 x 56 sprite, redrawn every frame)
+// ============================================================
+const FW = 48, FH = 56;
+const fc = document.createElement('canvas'); fc.width = FW; fc.height = FH;
+const fx = fc.getContext('2d');
+function P(x,y,w,h,c){ fx.fillStyle = c; fx.fillRect(x,y,w,h); }
+function inE(x,y,cx,cy,rx,ry){ const dx=(x+0.5-cx)/rx, dy=(y+0.5-cy)/ry; return dx*dx+dy*dy<=1; }
+
+function buildMask(fn){
+  const m = new Uint8Array(FW*FH);
+  for(let y=0;y<FH;y++) for(let x=0;x<FW;x++) if(fn(x,y)) m[y*FW+x]=1;
+  return m;
+}
+function paintMask(m, colorFn, outline){
+  for(let y=0;y<FH;y++) for(let x=0;x<FW;x++){
+    if(!m[y*FW+x]) continue;
+    const edge = x===0||y===0||x===FW-1||y===FH-1 || !m[y*FW+x-1] || !m[y*FW+x+1] || !m[(y-1)*FW+x] || !m[(y+1)*FW+x];
+    fx.fillStyle = (edge && outline) ? outline : colorFn(x,y);
+    fx.fillRect(x,y,1,1);
+  }
+}
+
+let lookX = 0; // eyes follow the gloves
+function drawFace(t){
+  fx.clearRect(0,0,FW,FH);
+  const B = BOSS, st = B.style;
+  const ko = G.state==='ko';
+  const dizzy = G.hp < 25 && !ko;
+  const hL = G.hitsL/VIS, hR = G.hitsR/VIS, tot = G.total/VIS;
+  const swL = Math.min(hL/4, 2.2), swR = Math.min(hR/4, 2.2);
+  const SK = B.skin, SKS = B.skinShade, SKD = B.skinDark;
+
+  // ---------------- body ----------------
+  if(st==='old'){
+    for(let y=45;y<FH;y++){ const sp=(y-45); P(8-sp, y, 32+sp*2, 1, C.suit); }
+    P(10,47,4,9,C.suitHi); P(34,47,4,9,C.suitHi);
+    P(18,45,12,11,C.shirt); P(17,45,3,4,C.shirt); P(28,45,3,4,C.shirt);
+    P(19,40,10,6,SKS);
+    P(18,47,5,4,C.bow); P(25,47,5,4,C.bow); P(23,48,2,2,C.bowDark); P(18,47,1,4,C.bowDark); P(29,47,1,4,C.bowDark);
+  } else if(st==='tech'){
+    for(let y=45;y<FH;y++){ const sp=(y-45); P(8-sp, y, 32+sp*2, 1, '#5b6470'); }   // puffer vest
+    for(let y=47;y<FH;y+=3) P(0,y,FW,1,'#48505b');
+    P(18,45,12,11,'#15161b');                                                          // black tee
+    P(19,40,10,6,SKS);
+    P(17,46,1,10,'#c9ced6'); P(30,46,1,10,'#c9ced6');                                  // zipper edges
+    P(27,49,2,5,'#33d6ff'); P(26,48,4,1,'#ffffff');                                     // conference lanyard badge
+  } else { // heir
+    for(let y=45;y<FH;y++){ const sp=(y-45); P(8-sp, y, 32+sp*2, 1, '#ff6fae'); }    // pink polo
+    P(10,48,5,8,'#ff9cc8'); P(33,48,5,8,'#ff9cc8');
+    P(19,40,10,7,SKS);
+    P(15,42,6,5,'#ffffff'); P(27,42,6,5,'#ffffff');                                    // popped collar
+    P(15,42,1,5,'#d7d7e0'); P(32,42,1,5,'#d7d7e0');
+    for(let x=19;x<=28;x++){ const yy = 46 + Math.round(Math.sin((x-19)/9*Math.PI)*2); P(x,yy,1,1, x%2?C.gold:C.goldDark); } // gold chain
+    P(23,48,2,2,C.gold);
+  }
+
+  // ---------------- head ----------------
+  const head = buildMask((x,y)=>
+    inE(x,y,24,26.5,13.5,18.5) || inE(x,y,24,35,12.5,9.5) ||
+    inE(x,y,10,26,2.6,4.2) || inE(x,y,38,26,2.6,4.2) ||
+    (swL>0.4 && inE(x,y,13,31,3+swL*1.6,4+swL)) ||
+    (swR>0.4 && inE(x,y,35,31,3+swR*1.6,4+swR))
+  );
+  paintMask(head, (x,y)=> (y>=42 || x>=33) ? SKS : SK, C.out);
+  P(9,25,1,3,SKD); P(38,25,1,3,SKD);
+  if(st==='heir'){ P(13,26,3,2,'#e0866a'); P(32,26,3,2,'#e0866a'); }  // spray-tan blush
+
+  // beard (tech) goes under the damage
+  if(st==='tech'){
+    for(let y=29;y<45;y++) for(let x=0;x<FW;x++){
+      if(!head[y*FW+x]) continue;
+      if(!inE(x,y,24,35,13,11)) continue;
+      if(x>=19 && x<=28 && y>=33 && y<=37) continue;
+      const edge = !head[y*FW+x-1] || !head[y*FW+x+1] || !head[(y+1)*FW+x];
+      P(x,y,1,1, edge ? C.out : ((x+y)%3===0 ? '#3a281d' : '#55392a'));
+    }
+  }
+
+  // cheek bruises
+  if(hL>=2){ P(12,27,5,3,C.bruise2); if(hL>=5) P(11,28,5,3,C.bruise); }
+  if(hR>=2){ P(31,27,5,3,C.bruise2); if(hR>=5) P(32,28,5,3,C.bruise); }
+
+  // ---------------- hair ----------------
+  const messy = tot >= 15;
+  let hairFn, hc, hs, hhi;
+  if(st==='old'){
+    hc=C.hair; hs=C.hairShade; hhi=C.hairHi;
+    hairFn=(x,y)=> (y<=13 && inE(x,y,24,11,15,7.5)) || inE(x,y,30,5.5,9,4.2) ||
+      (x>=10&&x<=12&&y>=13&&y<=21) || (x>=35&&x<=37&&y>=13&&y<=21);
+  } else if(st==='tech'){
+    hc='#5a4030'; hs='#3e2b20'; hhi='#7d5a44';
+    hairFn=(x,y)=> (y<=14 && inE(x,y,24,12,14.5,6.5)) || inE(x,y,24,3.5,4,3.2) ||          // man-bun
+      (x>=10&&x<=12&&y>=13&&y<=24) || (x>=35&&x<=37&&y>=13&&y<=24);
+  } else {
+    hc='#1d1820'; hs='#120e14'; hhi='#6b5a78';
+    hairFn=(x,y)=> (y<=13 && inE(x,y,24,11,15,7.5)) || inE(x,y,20,6,10,4) ||
+      (x>=10&&x<=11&&y>=13&&y<=19) || (x>=36&&x<=37&&y>=13&&y<=19);
+  }
+  const hair = buildMask((x,y)=> hairFn(x,y) ||
+    (messy && ((x===14&&y>=1&&y<=4)||(x===19&&y>=0&&y<=3)||(x===34&&y>=1&&y<=4)||(x===40&&y>=5&&y<=8)||(x===8&&y>=7&&y<=10))));
+  paintMask(hair, (x,y)=> (y>=11 || x>=34) ? hs : hc, C.out);
+  if(!messy){
+    if(st==='old'){ P(18,4,6,1,hhi); P(27,3,5,1,hhi); P(16,6,3,1,hhi); }
+    if(st==='tech'){ P(22,2,2,1,hhi); P(16,9,6,1,hhi); P(27,8,5,1,hhi); }
+    if(st==='heir'){ P(14,6,10,1,hhi); P(26,5,8,1,hhi); P(17,8,6,1,hhi); }  // gel shine
+  }
+  if(st==='tech') P(21,6,6,1,'#2c1e16'); // bun tie
+
+  // old money: gold reading glasses pushed up on the forehead
+  if(st==='old' && !G.goggleOff){
+    P(12,10,9,5,C.gold); P(27,10,9,5,C.gold); P(21,11,6,1,C.gold);
+    P(13,11,7,3,'#cfe6ff'); P(28,11,7,3,'#cfe6ff'); P(14,11,2,1,'#fff'); P(29,11,2,1,'#fff');
+    if(tot>=8){ P(16,11,1,1,'#fff'); P(17,12,1,1,C.out); P(15,13,1,1,C.out); }
+    if(tot>=14){ P(31,12,1,1,C.out); P(32,11,1,1,C.out); P(30,13,1,1,C.out); }
+  }
+
+  if(tot>=18){ P(32,15,4,2,'#ff9d8a'); P(33,14,2,1,'#ff9d8a'); P(33,15,1,1,'#ffd0c4'); }
+
+  // eyebrows
+  const bc = st==='old' ? C.brow : st==='tech' ? '#3e2b20' : '#1d1820';
+  if(G.hp >= 60){
+    if(st==='heir'){ P(15,18,6,1,bc); P(27,18,6,1,bc); P(15,17,2,1,bc); P(31,17,2,1,bc); } // smug both
+    else { P(15,18,2,1,bc); P(17,17,4,1,bc); P(27,18,6,1,bc); }
+  } else { P(15,18,3,1,bc); P(18,17,3,1,bc); P(27,17,3,1,bc); P(30,18,3,1,bc); }
+
+  // eyes
+  function eye(x0, hits){
+    if(hits>=3){ P(x0-1,19,8,6,C.bruise2); P(x0,20,6,4,C.bruise); }
+    if(ko){ const d=C.out; P(x0+1,20,1,1,d); P(x0+4,20,1,1,d); P(x0+2,21,2,1,d); P(x0+1,22,1,1,d); P(x0+4,22,1,1,d); return; }
+    if(hits>=7){ P(x0,21,6,2,C.bruise2); P(x0+1,22,4,1,C.out); return; }
+    if(G.squint>0){ P(x0,21,6,1,C.out); P(x0+(x0<24?0:5),20,1,1,C.out); P(x0+(x0<24?0:5),22,1,1,C.out); return; }
+    P(x0,20,6,3,C.eyeW); P(x0,19,6,1,C.out);
+    let px = 2 + lookX, py = 21;
+    if(dizzy){ const a=t*8+(x0<24?0:Math.PI); px=2+Math.round(Math.cos(a)*1.5); py=20+Math.round((Math.sin(a)+1)*0.5); }
+    P(x0+Math.max(0,Math.min(4,px)), py, 2, 2, B.iris);
+  }
+  eye(15, hL); eye(27, hR);
+
+  // eyewear over the eyes (tech visor / heir sunglasses)
+  if(!G.goggleOff && st!=='old'){
+    if(st==='tech'){
+      P(9,20,30,1,'#22252e'); P(13,19,22,5,'#22252e');
+      P(14,20,20,3,'#33d6ff'); P(15,20,6,1,'#b8f3ff'); P(27,20,4,1,'#b8f3ff');
+      const scan = Math.floor(t*12)%20; P(14+scan,21,1,1,'#ffffff');
+      if(tot>=4){ P(18,20,1,1,'#fff'); P(19,21,1,1,'#fff'); P(18,22,1,1,'#fff'); }
+    } else {
+      P(9,20,30,1,C.gold);
+      P(13,19,9,5,'#0d0d12'); P(26,19,9,5,'#0d0d12'); P(22,20,4,1,C.gold);
+      P(14,20,3,1,'#5a5a70'); P(27,20,3,1,'#5a5a70'); P(13,19,9,1,C.gold); P(26,19,9,1,C.gold);
+      if(tot>=4){ P(18,21,1,1,'#fff'); P(19,22,1,1,'#fff'); P(17,22,1,1,'#fff'); }
+    }
+  }
+
+  // nose
+  P(22,24,3,6,SKS); P(25,25,1,5,SKD);
+  P(21,30,2,1,SKD); P(25,30,2,1,SKD); P(23,29,2,1,SKS);
+  if(tot>=12) P(22,28,4,2,'#e06a6a');
+  if(tot>=20){ P(19,26,10,3,'#e8c48a'); P(23,26,2,3,'#f6dcae'); P(20,27,1,1,'#c9a26a'); P(27,27,1,1,'#c9a26a'); }
+
+  // facial hair
+  if(st==='old'){
+    P(17,31,14,2,C.stache); P(17,32,14,1,C.stacheShade);
+    P(15,30,2,1,C.stache); P(14,29,1,1,C.stache); P(31,30,2,1,C.stache); P(33,29,1,1,C.stache);
+    P(16,31,1,1,C.stache); P(31,31,1,1,C.stache);
+  } else if(st==='tech'){
+    P(18,31,12,2,'#55392a'); P(18,32,12,1,'#3a281d');
+  }
+
+  // mouth
+  if(ko){
+    P(20,34,8,4,C.mouth); P(19,34,1,4,C.out); P(28,34,1,4,C.out); P(20,38,8,1,C.out);
+    P(23,37,3,3,'#e57a8a'); P(23,40,3,1,C.out);
+  } else if(G.mouthOpen>0){
+    P(20,34,8,5,C.mouth); P(19,34,1,5,C.out); P(28,34,1,5,C.out); P(20,39,8,1,C.out);
+    P(21,34,6,1,C.teeth);
+  } else {
+    P(18,34,12,3,C.mouth);
+    P(17,33,1,1,C.out); P(30,33,1,1,C.out); P(18,37,12,1,C.out);
+    for(let i=0;i<6;i++){
+      const tx = 18 + i*2;
+      if(G.missing[i]) { P(tx,34,2,2,'#1e060b'); continue; }
+      const gold = B.goldTeeth.includes(i);
+      P(tx,34,2,2, gold ? C.gold : C.teeth);
+      P(tx+1,35,1,1, gold ? C.goldDark : '#e6e0c8');
+    }
+    if(st!=='tech') P(18,38,12,1,SKS);
+  }
+
+
+  // hit flash
+  if(G.flash>0){
+    fx.globalCompositeOperation='source-atop';
+    fx.fillStyle=`rgba(255,255,255,${Math.min(1,G.flash*10)})`;
+    fx.fillRect(0,0,FW,FH);
+    fx.globalCompositeOperation='source-over';
+  }
+}
+
+// ============================================================
+//  SPRITES (coins, bills, gloves, goggles)
+// ============================================================
+function sprite(w,h,draw){ const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d'); draw((a,b,cw,ch,col)=>{x.fillStyle=col;x.fillRect(a,b,cw,ch);}); return c; }
+const SPR = {
+  coin: sprite(7,7,p=>{ p(2,0,3,1,'#7a4b00'); p(1,1,5,5,'#7a4b00'); p(0,2,7,3,'#7a4b00'); p(2,6,3,1,'#7a4b00');
+    p(2,1,3,1,C.gold); p(1,2,5,3,C.gold); p(2,5,3,1,C.gold); p(3,2,1,3,C.goldDark); p(2,2,1,1,'#fff2a8'); }),
+  bill: sprite(12,6,p=>{ p(0,0,12,6,'#1d5e2c'); p(1,1,10,4,'#56b55e'); p(5,2,2,2,'#1d5e2c'); p(2,2,1,2,'#8ad68f'); p(9,2,1,2,'#8ad68f'); }),
+  tooth: sprite(3,3,p=>{ p(0,0,3,3,C.teeth); p(2,1,1,2,'#d8d2b8'); }),
+  gtooth: sprite(3,3,p=>{ p(0,0,3,3,C.gold); p(2,1,1,2,C.goldDark); }),
+  drop: sprite(3,4,p=>{ p(1,0,1,1,'#bfe6ff'); p(0,1,3,3,'#7cc8f5'); p(0,1,1,1,'#ffffff'); }),
+  readers: sprite(24,6,p=>{ p(0,0,10,6,C.gold); p(14,0,10,6,C.gold); p(10,2,4,1,C.gold); p(1,1,8,4,'#cfe6ff'); p(15,1,8,4,'#cfe6ff'); p(2,1,2,1,'#fff'); p(16,1,2,1,'#fff'); }),
+  visor: sprite(30,6,p=>{ p(0,1,30,1,'#22252e'); p(4,0,22,6,'#22252e'); p(5,1,20,4,'#33d6ff'); p(6,1,6,1,'#b8f3ff'); }),
+  shades: sprite(30,6,p=>{ p(0,1,30,1,C.gold); p(4,0,9,6,'#0d0d12'); p(17,0,9,6,'#0d0d12'); p(4,0,9,1,C.gold); p(17,0,9,1,C.gold); p(13,1,4,1,C.gold); p(5,1,3,1,'#5a5a70'); p(18,1,3,1,'#5a5a70'); }),
+  goggles: sprite(26,8,p=>{ p(0,3,26,2,C.strap); p(3,1,10,6,C.goggle); p(14,1,10,6,C.goggle); p(4,2,8,4,C.lens); p(15,2,8,4,C.lens); p(6,3,2,1,'#fff'); p(18,4,2,1,'#fff'); }),
+  glove: sprite(15,13,p=>{
+    const m=[]; for(let y=0;y<13;y++){ for(let x=0;x<15;x++){ const body = ((x+0.5-7)/6.5)**2+((y+0.5-5)/5)**2<=1; const thumb=((x+0.5-12.5)/2.4)**2+((y+0.5-7)/2.4)**2<=1; const cuff = x>=3&&x<=11&&y>=9&&y<=12; m.push(body||thumb||cuff); } }
+    const at=(x,y)=> x>=0&&y>=0&&x<15&&y<13 && m[y*15+x];
+    for(let y=0;y<13;y++) for(let x=0;x<15;x++){ if(!at(x,y)) continue; const edge=!at(x-1,y)||!at(x+1,y)||!at(x,y-1)||!at(x,y+1);
+      let col = (x>=3&&x<=11&&y>=9) ? '#f2f2f2' : (x>9 ? '#a8222a' : '#e0313b'); if(edge) col='#1a0a0a'; p(x,y,1,1,col); }
+    p(3,2,3,1,'#ff8a8f'); p(3,3,1,2,'#ff8a8f'); p(4,10,7,1,'#bdbdbd');
+  })
+};
+
+// ============================================================
+//  BACKGROUND (static, drawn once)
+// ============================================================
+const bg = document.createElement('canvas'); bg.width=W; bg.height=H;
+(function drawBG(){
+  const b = bg.getContext('2d'); b.imageSmoothingEnabled=false;
+  const g = b.createLinearGradient(0,0,0,H); g.addColorStop(0,'#090c1c'); g.addColorStop(0.6,'#1a1030'); g.addColorStop(1,'#0a0712');
+  b.fillStyle=g; b.fillRect(0,0,W,H);
+  // pixel crowd
+  let seed=7; const rnd=()=> (seed=(seed*16807)%2147483647)/2147483647;
+  for(let row=0;row<5;row++){
+    for(let i=0;i<34;i++){
+      const x = i*34 + (row%2)*17 + rnd()*6, y = 1080 + row*46 + rnd()*8;
+      const s = 0.10 + row*0.05;
+      b.fillStyle=`rgba(${60+row*14},${50+row*10},${90+row*16},1)`;
+      b.fillRect(x, y, 22, 26); b.fillRect(x+4, y-14, 14, 14);
+      if(rnd()<0.08){ b.fillStyle='#fff'; b.fillRect(x+8,y-20,4,4); } // phone flash
+    }
+  }
+  // spotlight
+  const sp = b.createRadialGradient(540,820,40,540,820,620); sp.addColorStop(0,'rgba(255,235,170,.20)'); sp.addColorStop(1,'rgba(255,235,170,0)');
+  b.fillStyle=sp; b.fillRect(0,0,W,H);
+  // ring floor
+  b.fillStyle='#24305a'; b.fillRect(0,1610,W,310);
+  b.fillStyle='#1a2344'; for(let x=0;x<W;x+=60) b.fillRect(x,1610,30,310);
+  // ropes
+  [['#d1323a',1340],['#f2f2f2',1420],['#2e6bd6',1500]].forEach(([c,y])=>{ b.fillStyle='#000'; b.fillRect(0,y+4,W,16); b.fillStyle=c; b.fillRect(0,y,W,14); b.fillStyle='rgba(255,255,255,.35)'; b.fillRect(0,y+2,W,3); });
+  // posts
+  b.fillStyle='#c9c9d4'; b.fillRect(20,1300,34,320); b.fillRect(W-54,1300,34,320);
+  b.fillStyle='#8b8ba0'; b.fillRect(44,1300,10,320); b.fillRect(W-30,1300,10,320);
+})();
+
+// ============================================================
+//  AUDIO
+// ============================================================
+let AC=null, master=null, recDest=null;
+function initAudio(){
+  if(AC) return;
+  AC = new (window.AudioContext||window.webkitAudioContext)();
+  master = AC.createGain(); master.gain.value = 0.8; master.connect(AC.destination);
+  recDest = AC.createMediaStreamDestination(); master.connect(recDest);
+}
+function env(node, t0, a, d, peak){ node.gain.setValueAtTime(0.0001,t0); node.gain.exponentialRampToValueAtTime(peak,t0+a); node.gain.exponentialRampToValueAtTime(0.0001,t0+a+d); }
+function sfxPunch(power=1){
+  if(!AC) return; const t=AC.currentTime;
+  const buf=AC.createBuffer(1,AC.sampleRate*0.2,AC.sampleRate); const d=buf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*(1-i/d.length);
+  const n=AC.createBufferSource(); n.buffer=buf; const lp=AC.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=1400;
+  const g=AC.createGain(); env(g,t,0.003,0.16,0.9*power); n.connect(lp).connect(g).connect(master); n.start(t);
+  const o=AC.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(160,t); o.frequency.exponentialRampToValueAtTime(38,t+0.18);
+  const g2=AC.createGain(); env(g2,t,0.003,0.2,1.0); o.connect(g2).connect(master); o.start(t); o.stop(t+0.25);
+}
+function sfxCoin(delay=0){
+  if(!AC) return; const t=AC.currentTime+delay;
+  const o=AC.createOscillator(); o.type='square'; o.frequency.setValueAtTime(988,t); o.frequency.setValueAtTime(1319,t+0.06);
+  const g=AC.createGain(); env(g,t,0.002,0.16,0.12); o.connect(g).connect(master); o.start(t); o.stop(t+0.2);
+}
+function sfxBell(times=1){
+  if(!AC) return;
+  for(let k=0;k<times;k++){ const t=AC.currentTime+k*0.28;
+    [880,1320,2210].forEach((f,i)=>{ const o=AC.createOscillator(); o.type='sine'; o.frequency.value=f; const g=AC.createGain(); env(g,t,0.002,1.1-i*0.25,0.25/(i+1)); o.connect(g).connect(master); o.start(t); o.stop(t+1.3); }); }
+}
+function sfxKO(){
+  if(!AC) return; const t=AC.currentTime;
+  const o=AC.createOscillator(); o.type='square'; o.frequency.setValueAtTime(660,t); o.frequency.exponentialRampToValueAtTime(60,t+1.1);
+  const g=AC.createGain(); env(g,t,0.01,1.1,0.22); o.connect(g).connect(master); o.start(t); o.stop(t+1.2);
+  for(let i=0;i<10;i++) sfxCoin(0.6+i*0.07);
+}
+
+// ============================================================
+//  HITS
+// ============================================================
+const LINES_UNUSED = [
+  "MY STOCK OPTIONS!", "I'LL JUST BUY THIS GAME.", "THAT VIOLATES THE TERMS OF SERVICE!",
+  "CALL MY LAWYERS!", "THIS IS A HOSTILE TAKEOVER!", "I PAID ZERO TAXES FOR THIS FACE!",
+  "WE'LL FIX IT IN V2.", "MY YACHT HAS A YACHT!", "TRICKLE DOWN! TRICKLE DOWN!",
+  "I'M SELF-MADE! (DAD HELPED)", "LET'S TAKE THIS OFFLINE.", "IS THIS... ACCOUNTABILITY?",
+  "I'LL PIVOT! I'LL PIVOT!", "NOT THE GOLD TOOTH!", "MY BOARD WILL HEAR ABOUT THIS!",
+  "I'M BASICALLY A SMALL COUNTRY!"
+];
+const BURSTS = ['POW!','BAM!','WHAM!','CRACK!','SMASH!','BONK!'];
+const HIT_POS = { L:{x:540-190,y:850}, R:{x:540+190,y:850}, U:{x:540,y:1020} };
+const gloves = { L:{x:330,y:1450,punch:0,size:1,seen:false}, R:{x:750,y:1450,punch:0,size:1,seen:false} };
+let clock = 0;
+
+function hit(zone, power=1){
+  if(G.state==='setup' || G.state==='guard' || G.state==='count') return;
+  if(G.state==='ready'){ startFight(); }
+  if(G.state==='ko' || G.state==='timeup'){ if(G.stateT>2.5){ newGame(); if(!camOn) startFight(); } return; }
+  if(G.state!=='fight') return;
+
+  const gl = zone==='L' ? gloves.L : zone==='R' ? gloves.R : (gloves.R.punch < gloves.L.punch ? gloves.R : gloves.L);
+  gl.punch = 1; gl.zone = zone;
+
+  if(clock - G.lastHitT < 0.7) G.combo++; else G.combo = 1;
+  G.lastHitT = clock;
+  let dmg = (3 + power*2.2) / TOUGHNESS * (1 + Math.min(G.combo,10)*0.05);
+  if(zone==='U') dmg *= 1.25;
+  dmg = Math.min(dmg, G.hp);
+  G.hp -= dmg; G.total++;
+  if(zone==='L') G.hitsL++; else if(zone==='R') G.hitsR++; else G.hitsU++;
+  const money = BOSS.worth * dmg/100; G.redistributed += money;
+
+  // head physics
+  const h = G.head;
+  if(zone==='L'){ h.vx += 900*power; h.vr += 2.2*power; }
+  if(zone==='R'){ h.vx -= 900*power; h.vr -= 2.2*power; }
+  if(zone==='U'){ h.vy -= 1100*power; h.sy = 0.86; h.sx = 1.08; }
+  G.flash = 0.07; G.squint = 0.22; G.mouthOpen = 0.3; G.shake = 18*power;
+
+  // particles
+  const hp0 = HIT_POS[zone];
+  const n = Math.round(6 + power*6);
+  for(let i=0;i<n;i++) spawn(Math.random()<0.72?'coin':'bill', hp0.x, hp0.y, zone);
+  sfxPunch(Math.min(1.3,0.7+power*0.3));
+  for(let i=0;i<Math.min(4,n/3);i++) sfxCoin(0.04+i*0.05);
+
+  if(zone==='U'){
+    const idx = G.toothOrder.find(i=>!G.missing[i]);
+    if(idx!==undefined && G.hitsU%3===0){ G.missing[idx]=true; spawn(BOSS.goldTeeth.includes(idx)?'gtooth':'tooth', 540, 1000, 'U'); }
+  }
+  if(G.hp<=BOSS.eyewearFall && !G.goggleOff){ G.goggleOff=true; spawn(BOSS.eyewear, 540, BOSS.eyewearY, zone); }
+
+  bursts.push({ x: hp0.x + (Math.random()-0.5)*60, y: hp0.y - 140 + (Math.random()-0.5)*60, text: BURSTS[(Math.random()*BURSTS.length)|0], life: 0.45, max: 0.45 });
+
+  if(Math.random()<0.45 || G.sayT>2.2){ G.say = BOSS.lines[(Math.random()*BOSS.lines.length)|0]; G.sayT = 0; }
+
+  if(G.hp<=0.01){
+    G.hp=0; G.state='ko'; G.stateT=0; G.say=BOSS.ko; G.sayT=0;
+    for(let i=0;i<60;i++) spawn(Math.random()<0.6?'coin':'bill', 540+(Math.random()-0.5)*300, 700, i%2?'L':'R');
+    sfxKO(); setTimeout(()=>sfxBell(3), 300);
+  }
+}
+function startFight(){ G.state='fight'; G.time=ROUND_TIME; G.stateT=0; G.frenzyT=0; G.say=BOSS.start; G.sayT=0; sfxBell(1); }
+function sfxBeep(f=660){ if(!AC) return; const t=AC.currentTime; const o=AC.createOscillator(); o.type='square'; o.frequency.value=f; const g=AC.createGain(); env(g,t,0.002,0.18,0.15); o.connect(g).connect(master); o.start(t); o.stop(t+0.22); }
+
+function spawn(type, x, y, zone){
+  const dir = zone==='L' ? 1 : zone==='R' ? -1 : (Math.random()<0.5?-1:1);
+  particles.push({
+    type, x, y,
+    vx: (type==='goggles'? dir*260 : (Math.random()*0.8+0.2)*dir*-620 + (Math.random()-0.5)*500),
+    vy: -(Math.random()*900+400) * (type==='goggles'?0.8:1),
+    r: Math.random()*6.28, vr: (Math.random()-0.5)*14, life: type==='coin'||type==='bill' ? 9 : 12,
+    s: type==='coin'?7: type==='bill'?6 : type==='goggles'?9 : 9,
+    rest:false
+  });
+  if(particles.length>420) particles.splice(0, particles.length-420);
+}
+
+// ============================================================
+//  CAMERA + POSE
+// ============================================================
+const video = document.getElementById('cam');
+let landmarker=null, lastVideoTime=-1, poseLm=null, camOn=false;
+const sensEl = document.getElementById('sens');
+const handState = {
+  L: { s:11, e:13, w:15, prev:null, armed:true, last:-9, score:0, vz:0 },
+  R: { s:12, e:14, w:16, prev:null, armed:true, last:-9, score:0, vz:0 }
+};
+let debug=false;
+
+async function startCamera(){
+  const err = document.getElementById('err');
+  try{
+    initAudio();
+    err.textContent='Loading body tracking…';
+    const stream = await navigator.mediaDevices.getUserMedia({ video:{ width:1280, height:720, facingMode:'user' }, audio:false });
+    video.srcObject = stream; await video.play();
+    const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+    const files = await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+    const opts = (delegate)=>({ baseOptions:{ modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', delegate }, runningMode:'VIDEO', numPoses:1 });
+    try { landmarker = await vision.PoseLandmarker.createFromOptions(files, opts('GPU')); }
+    catch(e){ landmarker = await vision.PoseLandmarker.createFromOptions(files, opts('CPU')); }
+    camOn = true;
+    newGame();
+    document.getElementById('start').style.display='none';
+  }catch(e){
+    console.error(e);
+    err.textContent = 'Camera or tracking failed: ' + (e.message||e) + ' — open the file over https or localhost, or use keyboard mode.';
+  }
+}
+
+function d2(a,b){ return Math.hypot(a.x-b.x, a.y-b.y); }
+function d3(a,b){ return Math.hypot(a.x-b.x, a.y-b.y, a.z-b.z); }
+
+// body must be fully in frame before punches count
+let bodyOK=false, guardOK=false, bodyMsg='';
+const BODY_IDS=[0,11,12,13,14,15,16,23,24];
+
+function processPose(now){
+  if(!landmarker || video.readyState<2) return;
+  if(video.currentTime === lastVideoTime) return;
+  lastVideoTime = video.currentTime;
+  const res = landmarker.detectForVideo(video, now);
+  if(!res.landmarks || !res.landmarks.length){
+    poseLm=null; bodyOK=false; guardOK=false; bodyMsg='STEP INTO THE FRAME';
+    gloves.L.seen=gloves.R.seen=false; handState.L.prev=handState.R.prev=null; return;
+  }
+  const lm = res.landmarks[0], wl = res.worldLandmarks[0];
+  poseLm = lm;
+
+  const inFrame = i => (lm[i].visibility??1) > 0.55 && lm[i].x>0.02 && lm[i].x<0.98 && lm[i].y>0.02 && lm[i].y<0.97;
+  const missing = BODY_IDS.filter(i=>!inFrame(i));
+  bodyOK = missing.length===0;
+  bodyMsg = bodyOK ? '' :
+    missing.some(i=>i===23||i===24) ? 'STEP BACK A LITTLE MORE' :
+    missing.includes(0) ? 'KEEP YOUR HEAD IN THE FRAME' : 'SHOW BOTH ARMS';
+
+  const sw = d2(lm[11], lm[12]);
+  if(sw < 0.04) return;
+  const midX = (lm[11].x+lm[12].x)/2, midY = (lm[11].y+lm[12].y)/2;
+  const torso = ((lm[23].y+lm[24].y)/2) - midY;
+  const sens = parseFloat(sensEl.value);
+  const t = now/1000;
+  let guards = 0;
+
+  for(const key of ['L','R']){
+    const hs = handState[key], w = lm[hs.w];
+    const gl = gloves[key];
+    if((w.visibility??1) < 0.4){ gl.seen=false; hs.prev=null; continue; }
+    gl.seen = true;
+
+    // glove on screen (mirrored, relative to shoulders)
+    const mx = -(w.x - midX) / sw, my = (w.y - midY) / sw;
+    const depth = wl[hs.w].z - wl[hs.s].z;
+    gl.tx = 540 + mx * 330;
+    gl.ty = 1060 + my * 330;
+    gl.tsize = 1 + Math.max(0, Math.min(1, -depth*1.4));
+
+    // fist position RELATIVE TO ITS OWN SHOULDER, in metres (moving the torso doesn't count)
+    const S = wl[hs.s], E = wl[hs.e], Wr = wl[hs.w];
+    const rel = { x: Wr.x-S.x, y: Wr.y-S.y, z: Wr.z-S.z };
+    const ext = d3(S,Wr) / (d3(S,E) + d3(E,Wr) + 1e-6);     // 1 = arm fully straight
+    hs.rel = hs.rel ? { x: hs.rel.x*0.35+rel.x*0.65, y: hs.rel.y*0.35+rel.y*0.65, z: hs.rel.z*0.35+rel.z*0.65 } : rel;
+    hs.ext = hs.ext!==undefined ? hs.ext*0.35 + ext*0.65 : ext;
+
+    // guard = fist above mid-torso with the elbow bent
+    if(w.y < midY + torso*0.45 && hs.ext < 0.8) guards++;
+
+    if(hs.prev){
+      const dt = t - hs.prev.t;
+      if(dt>0 && dt<0.2){
+        const vx=(hs.rel.x-hs.prev.rel.x)/dt, vy=(hs.rel.y-hs.prev.rel.y)/dt, vz=(hs.rel.z-hs.prev.rel.z)/dt;
+        const speed = Math.hypot(vx,vy,vz);                 // m/s
+        const dExt = (hs.ext - hs.prev.ext)/dt;              // straightening rate
+        const score = speed/2.0 * sens;
+        hs.score = score;
+        const straight = hs.ext > 0.78 && dExt > 0.8;        // jab / cross: arm extends
+        const upper = vy < -1.4/sens && Math.abs(vy) > Math.hypot(vx,vz)*1.1 && rel.y < 0.12 && hs.ext > 0.5; // fist rising fast
+        if(hs.armed && bodyOK && G.state!=='setup' && (t - hs.last) > 0.22 && ((score > 1 && straight) || upper)){
+          hs.armed = false; hs.last = t;
+          hit(upper && !straight ? 'U' : key, Math.max(1, Math.min(2.4, score)));
+        }
+        // must pull the fist back (bend the arm) before the next punch counts
+        if(!hs.armed && hs.ext < 0.72 && (t-hs.last) > 0.12) hs.armed = true;
+      }
+    }
+    hs.prev = { rel: hs.rel, ext: hs.ext, t };
+  }
+  guardOK = bodyOK && guards===2;
+}
+
+// ============================================================
+//  INPUT FALLBACKS
+// ============================================================
+window.addEventListener('keydown', e=>{
+  initAudio();
+  const k = e.key.toLowerCase();
+  if(k==='a'||k==='arrowleft') hit('L', 1+Math.random());
+  if(k==='d'||k==='arrowright') hit('R', 1+Math.random());
+  if(k==='w'||k==='arrowup') hit('U', 1.2+Math.random());
+  if(k==='r') newGame();
+  if(k==='b') debug=!debug;
+});
+cv.addEventListener('pointerdown', e=>{
+  initAudio();
+  const r = cv.getBoundingClientRect();
+  const x = (e.clientX-r.left)/r.width*W, y=(e.clientY-r.top)/r.height*H;
+  if(y>960 && Math.abs(x-540)<200) hit('U',1.5); else hit(x<540?'L':'R', 1.4);
+});
+document.getElementById('btnCam').onclick = startCamera;
+document.getElementById('btnKeys').onclick = ()=>{ initAudio(); document.getElementById('start').style.display='none'; };
+document.getElementById('btnReset').onclick = ()=> newGame();
+let endless = false;
+const btnTimer = document.getElementById('btnTimer');
+btnTimer.onclick = ()=>{ endless=!endless; btnTimer.textContent = endless ? '∞ NO TIMER' : '⏱ TIMER: ON'; };
+
+// ---------------- 9:16 recording ----------------
+let rec=null, chunks=[];
+const btnRec = document.getElementById('btnRec');
+btnRec.onclick = ()=>{
+  initAudio();
+  if(rec){ rec.stop(); return; }
+  const stream = cv.captureStream(30);
+  if(recDest) recDest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+  const types = ['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'];
+  const mime = types.find(t=>window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
+  rec = new MediaRecorder(stream, mime?{mimeType:mime, videoBitsPerSecond:8e6}:{});
+  chunks=[];
+  rec.ondataavailable = e=>{ if(e.data.size) chunks.push(e.data); };
+  rec.onstop = ()=>{
+    const blob = new Blob(chunks,{type:rec.mimeType||'video/webm'});
+    const a = document.createElement('a'); a.href=URL.createObjectURL(blob);
+    a.download = 'punch-a-billionaire-' + Date.now() + (blob.type.includes('mp4')?'.mp4':'.webm'); a.click();
+    rec=null; btnRec.textContent='● REC 9:16'; btnRec.classList.remove('rec');
+  };
+  rec.start(); btnRec.textContent='■ STOP'; btnRec.classList.add('rec');
+};
+
+// ============================================================
+//  DRAW HELPERS
+// ============================================================
+function text(str, x, y, size, color, align='center', shadow='#000'){
+  ctx.font = `${size}px ${FONT}`; ctx.textAlign = align; ctx.textBaseline='middle';
+  if(shadow){ ctx.fillStyle=shadow; ctx.fillText(str, x+size*0.12, y+size*0.12); }
+  ctx.fillStyle=color; ctx.fillText(str, x, y);
+}
+function wrap(str, maxW, size){
+  ctx.font = `${size}px ${FONT}`;
+  const words = str.split(' '), lines=[]; let cur='';
+  for(const w of words){ const t = cur? cur+' '+w : w; if(ctx.measureText(t).width>maxW && cur){ lines.push(cur); cur=w; } else cur=t; }
+  if(cur) lines.push(cur); return lines;
+}
+function money(v){
+  if(v>=1e9) return '$'+(v/1e9).toFixed(1)+'B';
+  if(v>=1e6) return '$'+(v/1e6).toFixed(1)+'M';
+  return '$'+Math.round(v).toLocaleString('en-US');
+}
+
+function drawHUD(){
+  text(BOSS.name, 540, 70, 44, '#ffffff');
+  text(BOSS.title, 540, 128, 22, C.gold);
+  // net worth bar
+  const x=60, y=172, w=960, h=48;
+  ctx.fillStyle='#000'; ctx.fillRect(x-6,y-6,w+12,h+12);
+  ctx.fillStyle='#3a0d12'; ctx.fillRect(x,y,w,h);
+  const f = G.hp/100;
+  ctx.fillStyle = f>0.5 ? '#3fcf5a' : f>0.25 ? '#ffcc33' : '#ff3b46';
+  ctx.fillRect(x,y,w*f,h);
+  ctx.fillStyle='rgba(255,255,255,.25)'; ctx.fillRect(x,y,w*f,8);
+  for(let i=1;i<10;i++){ ctx.fillStyle='rgba(0,0,0,.35)'; ctx.fillRect(x+w*i/10-2,y,4,h); }
+  text('NET WORTH  ' + money(BOSS.worth*G.hp/100), 540, y+h/2+2, 22, '#fff');
+  // timer
+  if(G.state==='fight' && endless){ text('∞', 540, 278, 54, '#ffffff'); }
+  else if(G.state==='fight' || G.state==='timeup'){
+    const tt = Math.ceil(Math.max(0,G.time));
+    text(String(tt), 540, 278, 54, tt<=10 ? '#ff3b46' : '#ffffff');
+  }
+  // redistributed counter
+  text('REDISTRIBUTED', W-60, 1700, 22, '#9fd3ff', 'right');
+  text(money(G.redistributed), W-60, 1756, 46, C.gold, 'right');
+  if(G.combo>=3 && clock-G.lastHitT<0.9) text('COMBO x'+G.combo, W-60, 1820, 26, '#ff7b7b', 'right');
+}
+
+function drawSpeech(){
+  if(G.sayT>2.4 && G.state!=='ko') return;
+  const lines = wrap(G.say, 400, 22);
+  const bw = 440, bh = 30 + lines.length*36, bx = 600, by = 330 - bh/2;
+  ctx.fillStyle='#000'; ctx.fillRect(bx-6,by-6,bw+12,bh+12);
+  ctx.fillStyle='#fff'; ctx.fillRect(bx,by,bw,bh);
+  // tail
+  ctx.fillStyle='#000'; ctx.fillRect(bx+40,by+bh+6,30,12); ctx.fillRect(bx+28,by+bh+18,22,12); ctx.fillRect(bx+16,by+bh+30,16,10);
+  ctx.fillStyle='#fff'; ctx.fillRect(bx+46,by+bh,18,12); ctx.fillRect(bx+34,by+bh+12,12,12);
+  lines.forEach((l,i)=> text(l, bx+bw/2, by+30+i*36, 22, '#111', 'center', null));
+}
+
+function drawGlove(g, mirror){
+  const s = 11 * g.size * (1 + g.punch*0.45);
+  let x = g.x, y = g.y;
+  if(g.punch>0 && g.zone){ const hp=HIT_POS[g.zone]; const k = Math.sin(g.punch*Math.PI*0.5); x = x + (hp.x-x)*k*0.85; y = y + (hp.y-y)*k*0.85; }
+  ctx.save(); ctx.translate(x,y); if(mirror) ctx.scale(-1,1);
+  ctx.globalAlpha = (camOn && !g.seen) ? 0.35 : 1;
+  ctx.drawImage(SPR.glove, -7.5*s, -6.5*s, 15*s, 13*s);
+  ctx.restore(); ctx.globalAlpha = 1;
+}
+
+function drawInset(big){
+  if(!camOn || video.readyState<2) return;
+  const iw = big?600:300, ih = big?800:400, ix = big?240:40, iy = big?520:H-40-ih;
+  const vw=video.videoWidth, vh=video.videoHeight;
+  const cropW = vh*iw/ih, cx0 = (vw-cropW)/2;
+  ctx.fillStyle = big ? (bodyOK ? '#3fcf5a' : '#ff3b46') : '#000'; ctx.fillRect(ix-8,iy-8,iw+16,ih+16);
+  ctx.save(); ctx.translate(ix+iw, iy); ctx.scale(-1,1);
+  ctx.drawImage(video, cx0, 0, cropW, vh, 0, 0, iw, ih);
+  ctx.restore();
+  if(poseLm){
+    const map = p=>({ x: ix + iw - ((p.x*vw - cx0)/cropW)*iw, y: iy + p.y*ih });
+    ctx.strokeStyle=C.gold; ctx.lineWidth=5;
+    [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24]].forEach(([a,b])=>{ const A=map(poseLm[a]),B=map(poseLm[b]); if(A.x<ix||A.x>ix+iw||B.x<ix||B.x>ix+iw) return; ctx.beginPath(); ctx.moveTo(A.x,A.y); ctx.lineTo(B.x,B.y); ctx.stroke(); });
+    [15,16].forEach(i=>{ const A=map(poseLm[i]); if(A.x<ix||A.x>ix+iw) return; ctx.fillStyle=C.red; ctx.fillRect(A.x-9,A.y-9,18,18); });
+  }
+  text('YOU', ix+14, iy+24, 18, '#fff', 'left');
+}
+
+// ============================================================
+//  MAIN LOOP
+// ============================================================
+let lastT = performance.now();
+function frame(now){
+  const dt = Math.min(0.05, (now-lastT)/1000); lastT = now; clock += dt;
+  processPose(now);
+
+  // --- update ---
+  G.stateT += dt; G.sayT += dt;
+  if(G.state==='fight' && !endless){ G.time -= dt; if(G.time<=0){ G.time=0; G.state='timeup'; G.stateT=0; G.say=BOSS.timeup; G.sayT=0; sfxBell(2); } }
+  G.frenzyT += dt;
+  if(G.state==='setup'){
+    if(bodyOK){ G.okT += dt; if(G.okT>1.2){ G.state='guard'; G.okT=0; G.stateT=0; sfxBeep(880); } } else G.okT = Math.max(0, G.okT-dt*2);
+  } else if(G.state==='guard'){
+    if(!bodyOK && G.stateT>0.5){ G.state='setup'; G.okT=0; }
+    else if(guardOK){ G.okT += dt; if(G.okT>0.9){ G.state='count'; G.stateT=0; G.lastBeep=-1; } }
+    else G.okT = Math.max(0, G.okT-dt);
+  } else if(G.state==='count'){
+    const n = Math.floor(G.stateT);
+    if(n!==G.lastBeep && n<3){ G.lastBeep=n; sfxBeep(523); }
+    if(G.stateT>=3) startFight();
+  }
+  G.flash = Math.max(0,G.flash-dt); G.squint=Math.max(0,G.squint-dt); G.mouthOpen=Math.max(0,G.mouthOpen-dt);
+  G.shake = Math.max(0, G.shake - dt*60);
+  const h = G.head;
+  const k=170, c=13;
+  const koTilt = G.state==='ko' ? 0.35 : 0, koDrop = G.state==='ko' ? 90 : 0;
+  h.vx += (-k*h.x - c*h.vx)*dt; h.x += h.vx*dt;
+  h.vy += (-k*(h.y-koDrop) - c*h.vy)*dt; h.y += h.vy*dt;
+  h.vr += (-k*(h.r-koTilt) - c*h.vr)*dt; h.r += h.vr*dt;
+  h.sx += (1-h.sx)*Math.min(1,dt*10); h.sy += (1-h.sy)*Math.min(1,dt*10);
+  // idle bob
+  const bob = G.state==='ko' ? 0 : Math.sin(clock*2.2)*8;
+
+  for(const key of ['L','R']){
+    const g = gloves[key];
+    if(g.tx!==undefined && g.seen){ g.x += (g.tx-g.x)*Math.min(1,dt*18); g.y += (g.ty-g.y)*Math.min(1,dt*18); g.size += (g.tsize-g.size)*Math.min(1,dt*12); }
+    else { const rx = key==='L'?330:750; g.x += (rx-g.x)*dt*4; g.y += (1460-g.y)*dt*4; g.size += (1-g.size)*dt*4; }
+    g.punch = Math.max(0, g.punch - dt*5);
+  }
+  // eyes look at the nearest glove
+  const gx = (gloves.L.y < gloves.R.y ? gloves.L.x : gloves.R.x);
+  lookX = gx < 440 ? -1 : gx > 640 ? 1 : 0;
+
+  for(const p of particles){
+    if(!p.rest){
+      p.vy += 2200*dt; p.x += p.vx*dt; p.y += p.vy*dt; p.r += p.vr*dt;
+      if(p.type==='bill'){ p.vx *= (1-1.5*dt); p.vy = Math.min(p.vy, 380); }
+      const floor = 1640 + ((p.x*7)%60);
+      if(p.y > floor){ p.y=floor; p.vy *= -0.35; p.vx *= 0.6; p.vr *= 0.5; if(Math.abs(p.vy)<80){ p.rest=true; p.vy=0; } }
+      if(p.x<10||p.x>W-10){ p.vx*=-0.6; p.x=Math.max(10,Math.min(W-10,p.x)); }
+    }
+    p.life -= dt;
+  }
+  for(let i=particles.length-1;i>=0;i--) if(particles[i].life<=0) particles.splice(i,1);
+  for(let i=bursts.length-1;i>=0;i--){ bursts[i].life-=dt; if(bursts[i].life<=0) bursts.splice(i,1); }
+  if(G.hp<50 && G.state==='fight' && Math.random()<dt*2.5) spawn('drop', 540+(Math.random()<0.5?-200:200), 600, 'U');
+
+  // --- draw ---
+  ctx.save();
+  if(G.shake>0) ctx.translate((Math.random()-0.5)*G.shake, (Math.random()-0.5)*G.shake);
+  ctx.drawImage(bg,0,0);
+
+  // face
+  drawFace(clock);
+  const S = 15;
+  ctx.save();
+  ctx.translate(540 + h.x, 830 + h.y + bob);
+  ctx.rotate(h.r * 0.12);
+  ctx.scale(S*h.sx, S*h.sy);
+  ctx.drawImage(fc, -FW/2, -FH/2);
+  ctx.restore();
+
+  // dizzy stars
+  if(G.hp<25 || G.state==='ko'){
+    for(let i=0;i<4;i++){ const a = clock*4 + i*Math.PI/2; const sx = 540+h.x+Math.cos(a)*240, sy = 400+h.y+Math.sin(a)*50;
+      ctx.fillStyle=C.gold; ctx.fillRect(sx-6,sy-18,12,36); ctx.fillRect(sx-18,sy-6,36,12); ctx.fillStyle='#fff'; ctx.fillRect(sx-4,sy-4,8,8); }
+  }
+
+  // particles
+  for(const p of particles){
+    const img = SPR[p.type]; if(!img) continue;
+    const a = Math.min(1, p.life/1.2);
+    ctx.globalAlpha = a;
+    ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.type==='coin'?0:p.r);
+    const sx = p.type==='coin' ? Math.abs(Math.cos(p.r))*0.8+0.2 : 1;
+    ctx.scale(p.s*sx, p.s); ctx.drawImage(img, -img.width/2, -img.height/2); ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+
+  // POW bursts
+  for(const b of bursts){
+    const k2 = 1 + (1-b.life/b.max)*0.4;
+    ctx.save(); ctx.translate(b.x,b.y); ctx.scale(k2,k2);
+    ctx.fillStyle='#000'; ctx.fillRect(-140,-46,280,92); ctx.fillRect(-110,-70,220,140);
+    ctx.fillStyle=C.gold; ctx.fillRect(-130,-38,260,76); ctx.fillRect(-100,-60,200,120);
+    ctx.restore();
+    text(b.text, b.x, b.y, 40*k2, C.red, 'center', '#000');
+  }
+
+  drawGlove(gloves.L, false);
+  drawGlove(gloves.R, true);
+
+  drawHUD();
+  drawSpeech();
+  const tut = G.state==='setup' || G.state==='guard';
+  if(tut){ ctx.fillStyle='rgba(5,6,12,.78)'; ctx.fillRect(0,300,W,1400); }
+  drawInset(tut);
+
+  // state overlays
+  if(G.state==='setup'){
+    text('STEP 1 / 2', 540, 370, 22, '#9fd3ff');
+    text('STEP BACK', 540, 440, 52, C.gold);
+    text('UNTIL YOUR WHOLE BODY IS IN FRAME', 540, 1380, 22, '#fff');
+    text(bodyOK ? 'PERFECT. HOLD STILL…' : (bodyMsg || 'LOOKING FOR YOU…'), 540, 1440, 22, bodyOK ? '#3fcf5a' : '#ff7b7b');
+    ctx.fillStyle='#000'; ctx.fillRect(290,1490,500,26); ctx.fillStyle='#3fcf5a'; ctx.fillRect(294,1494,492*Math.min(1,G.okT/1.2),18);
+  }
+  if(G.state==='guard'){
+    text('STEP 2 / 2', 540, 370, 22, '#9fd3ff');
+    text('GET READY', 540, 440, 52, C.gold);
+    text('FISTS UP. GUARD YOUR FACE.', 540, 1380, 22, '#fff');
+    text('THEN PUNCH STRAIGHT AT THE CAMERA', 540, 1440, 18, '#9fd3ff');
+    ctx.fillStyle='#000'; ctx.fillRect(290,1490,500,26); ctx.fillStyle=C.gold; ctx.fillRect(294,1494,492*Math.min(1,G.okT/0.9),18);
+  }
+  if(G.state==='ready' || G.state==='guard' || G.state==='count'){
+    const by = 1590;
+    ctx.fillStyle='#000'; ctx.fillRect(90,by-6,900,190); ctx.fillStyle='#141a33'; ctx.fillRect(96,by,888,178);
+    text("TODAY'S BILLIONAIRE", 540, by+28, 18, C.gold, 'center', null);
+    BOSS.bio.forEach((l,i)=> text(l, 540, by+72+i*36, 18, '#ffffff', 'center', null));
+  }
+  if(G.state==='count'){
+    const n = 3 - Math.floor(G.stateT), f = G.stateT%1;
+    text(String(n), 540, 560, 220*(1.3-f*0.3), '#fff', 'center', '#000');
+  }
+  if(G.state==='fight' && G.frenzyT < 1.8){
+    const col = Math.floor(clock*10)%2 ? C.gold : C.red;
+    const s2 = Math.min(1, G.frenzyT*5);
+    text('PUNCH', 540, 470, 110*s2, col, 'center', '#000');
+    text('FRENZY!', 540, 600, 110*s2, col===C.gold?C.red:C.gold, 'center', '#000');
+  }
+  if(G.state==='fight' && camOn && !bodyOK && G.frenzyT>1.8){
+    ctx.fillStyle='rgba(0,0,0,.75)'; ctx.fillRect(140,1270,800,70);
+    text('STEP BACK INTO FRAME', 540, 1305, 26, '#ff7b7b', 'center', null);
+  }
+  if(G.state==='ready'){
+    const blink = Math.floor(clock*2)%2===0;
+    if(blink) text('THROW A PUNCH TO START', 540, 1515, 30, '#fff');
+    text('JAB  •  CROSS  •  UPPERCUT', 540, 1290, 20, '#9fd3ff');
+  }
+  if(G.state==='ko'){
+    const s = Math.min(1, G.stateT*3);
+    text('K.O.!', 540, 520, 150*s, C.red, 'center', '#000');
+    text('WEALTH REDISTRIBUTED', 540, 1270, 30, C.gold);
+    if(G.stateT>2.5 && Math.floor(clock*2)%2===0) text('PUNCH TO REMATCH', 540, 1580, 28, '#fff');
+  }
+  if(G.state==='timeup'){
+    text('TIME!', 540, 520, 120, '#ffffff', 'center', '#000');
+    text('HE KEPT ' + money(BOSS.worth*G.hp/100), 540, 1270, 30, C.gold);
+    if(G.stateT>2.5 && Math.floor(clock*2)%2===0) text('PUNCH TO REMATCH', 540, 1580, 28, '#fff');
+  }
+  if(rec){ if(Math.floor(clock*2)%2===0){ ctx.fillStyle=C.red; ctx.fillRect(W-80,250,28,28); } }
+
+  if(debug){
+    ctx.fillStyle='rgba(0,0,0,.7)'; ctx.fillRect(250,1520,580,110);
+    text('L ' + handState.L.score.toFixed(2) + ' ext ' + (handState.L.ext||0).toFixed(2) + (handState.L.armed?' ●':' ○'), 540, 1550, 18, '#fff');
+    text('R ' + handState.R.score.toFixed(2) + ' ext ' + (handState.R.ext||0).toFixed(2) + (handState.R.armed?' ●':' ○'), 540, 1595, 18, '#fff');
+  }
+  ctx.restore();
+  requestAnimationFrame(frame);
+}
+
+newGame();
+(document.fonts && document.fonts.load ? document.fonts.load(`20px ${FONT}`) : Promise.resolve()).finally(()=> requestAnimationFrame(frame));
+</script>
+</body>
+</html>
