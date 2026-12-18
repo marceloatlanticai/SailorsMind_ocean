@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hug Your Ghosts</title>
+<meta name="claude:search" content="A first-person webcam game: glowing white ghosts made of tiny circles float in a dark, smoky space, each one an emotion (anxiety, sadness, anger, hate, fear). Sweep your hand to scatter them, pinch to drag and hug them to calm them down; then step back and dance with them full-body. Also playable with the mouse.">
+<style>
+:root{--bg:#040406;--ink:#8b8b97;--dim:#3b3b45;--soft:#676773;--hi:#eeecf4;--warm:#ffd8b0}
+html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;font-family:ui-monospace,"JetBrains Mono","SF Mono",Menlo,Consolas,monospace;color:var(--ink)}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:none;touch-action:none}
+#video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;left:0;top:0}
+#hint{position:fixed;top:12px;left:16px;font-size:10.5px;color:var(--dim);letter-spacing:.02em;max-width:60vw;line-height:1.6}
+#state{position:fixed;top:12px;right:16px;font-size:11px;color:var(--warm);letter-spacing:.04em}
+#hud{position:fixed;left:16px;bottom:12px;font-size:10.5px;line-height:1.7;color:var(--soft);pointer-events:none}
+#hud .name{color:#b4b4c0}
+#hud span{margin-right:18px;white-space:nowrap}
+#hud b{color:var(--hi);font-weight:400;margin-left:6px}
+#ctl{position:fixed;right:16px;bottom:12px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:70vw}
+#ctl button{font:inherit;font-size:10.5px;color:var(--soft);background:rgba(4,4,6,.6);border:1px solid #1f1f28;padding:6px 11px;border-radius:999px;cursor:pointer;letter-spacing:.04em}
+#ctl button:hover{color:var(--hi);border-color:#34343f}
+#ctl button.on{color:var(--warm);border-color:#5a4632}
+#ctl button.chama{color:#1a1008;background:var(--warm);border-color:var(--warm);animation:chama 1.6s ease-in-out infinite}
+@keyframes chama{50%{box-shadow:0 0 18px rgba(255,216,176,.45)}}
+#toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);font-size:12px;letter-spacing:.18em;color:var(--hi);text-align:center;opacity:0;transition:opacity .8s;pointer-events:none;text-shadow:0 0 14px rgba(255,255,255,.35);max-width:86vw;line-height:1.8}
+#toast.on{opacity:1}
+#intro{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:5;overflow-y:auto;background:radial-gradient(ellipse at 50% 40%,rgba(60,60,80,.28),rgba(4,4,6,.93) 62%)}
+#intro .box{max-width:500px;padding:24px 20px;margin:auto}
+#intro h1{font-weight:400;font-size:13px;letter-spacing:.5em;color:var(--hi);margin:0 0 20px;text-shadow:0 0 16px rgba(255,255,255,.45)}
+#intro p{font-size:12px;line-height:1.8;margin:0 0 10px}
+#intro p em{font-style:normal;color:var(--hi)}
+#intro .bt{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+#intro button{font:inherit;font-size:11.5px;letter-spacing:.08em;padding:10px 18px;border-radius:999px;cursor:pointer;background:transparent;color:var(--hi);border:1px solid #34343f}
+#intro button.pri{background:#eeecf4;border-color:#eeecf4;color:#08080c}
+#intro button:hover{border-color:var(--warm)}
+#err{display:none;color:#e9a3a3;font-size:11px;line-height:1.7;margin-top:14px}
+@media (max-width:640px){#hud{display:none}#hint{max-width:none;right:16px}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<video id="video" playsinline muted></video>
+<div id="hint">sweep your hand · pinch to hold · hug with both hands or bring it to your chest</div>
+<div id="state">● idle</div>
+<div id="toast"></div>
+<div id="hud">
+  <div class="name">hug.your.ghosts</div>
+  <div><span>hugged<b id="hAbr">0/5</b></span><span>touches<b id="hToq">0</b></span><span>phase<b id="hFase">hug</b></span></div>
+</div>
+<div id="ctl">
+  <button id="bF1" class="on" title="Hands: scatter, drag and hug the ghosts">1 · hug</button>
+  <button id="bF2" title="Full body: dance with the ghosts">2 · dance</button>
+  <button id="bSom" class="on">sound on</button>
+  <button id="bCam" title="Switch between camera and mouse">camera</button>
+</div>
+<div id="intro"><div class="box">
+  <h1>H U G &nbsp; Y O U R &nbsp; G H O S T S</h1>
+  <p>Five ghosts live in the smoke. Each one is something we carry around: <em>anxiety, sadness, anger, hate and fear</em>. Fear is shy: it runs from your hand, so approach it slowly.</p>
+  <p><em>Sweep your hand</em> through them and they fall apart into little dots — then pull themselves back together. <em>Pinch</em> (thumb to index finger) to hold and drag one.</p>
+  <p>To <em>hug</em> one: wrap both hands around it, or bring it to the glow at your chest, at the bottom of the screen, and hold it there for a moment. Once hugged, it calms down.</p>
+  <p>Once you have hugged them all, <em>step back from the camera</em> until it sees your whole body: the ghosts come and dance with you.</p>
+  <p style="color:var(--soft)">Best with headphones. With a mouse: move the cursor through them to scatter, click and drag to hold.</p>
+  <div class="bt"><button class="pri" id="bStart">start with camera</button><button id="bMouse">use the mouse</button></div>
+  <div id="err"></div>
+</div></div>
+
+<script>
+(() => {
+"use strict";
+const TAU = Math.PI * 2, PI = Math.PI;
+const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
+const lerp = (a, b, t) => a + (b - a) * t;
+const rnd = Math.random;
+const $ = id => document.getElementById(id);
+const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+const PENTA = [0, 2, 4, 7, 9];
+const nota = (i, base) => base + 12 * Math.floor(i / 5) + PENTA[((i % 5) + 5) % 5];
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+/* ═════════════ som ═════════════ */
+let AC = null, master, bus, out, noiseBuf, droneG, windG, warmG, danceF, somOn = true;
+const VOZ = {};
+function biq(type, f, q){ const b = AC.createBiquadFilter(); b.type = type; b.frequency.value = f; if (q !== undefined) b.Q.value = q; return b; }
+function impulso(seg, pw){
+  const n = Math.floor(AC.sampleRate * seg), b = AC.createBuffer(2, n, AC.sampleRate);
+  for (let c = 0; c < 2; c++){ const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (rnd() * 2 - 1) * Math.pow(1 - i / n, pw); }
+  return b;
+}
+function osc(type, f, g, dest, det){
+  const o = AC.createOscillator(); o.type = type; o.frequency.value = f; if (det) o.detune.value = det;
+  const gg = AC.createGain(); gg.gain.value = g; o.connect(gg); gg.connect(dest); o.start(); return o;
+}
+function initAudio(){
+  if (AC){ if (AC.resume) AC.resume(); return; }
+  AC = new (window.AudioContext || window.webkitAudioContext)();
+  const comp = AC.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3;
+  out = AC.createGain(); out.gain.value = somOn ? .9 : 0;
+  comp.connect(out); out.connect(AC.destination);
+  master = AC.createGain(); master.connect(comp);
+  bus = AC.createGain();
+  const dry = AC.createGain(); dry.gain.value = .6; bus.connect(dry); dry.connect(master);
+  const verb = AC.createConvolver(); verb.buffer = impulso(4.6, 3);
+  const wet = AC.createGain(); wet.gain.value = .7; bus.connect(verb); verb.connect(wet); wet.connect(master);
+  noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
+  const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = rnd() * 2 - 1;
+  const ruido = () => { const s = AC.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.start(); return s; };
+  // o escuro: um Ré grave com quinta, quase parado
+  droneG = AC.createGain(); droneG.gain.value = 0;
+  const df = biq("lowpass", 420, .5); droneG.connect(df); df.connect(bus);
+  for (const [m, a] of [[38, .5], [45, .3], [50, .14], [53, .06]]){ osc("sine", hz(m), a, droneG, -3); osc("sine", hz(m), a * .6, droneG, 4); }
+  // vento na fumaça
+  const wf = biq("bandpass", 460, .7); windG = AC.createGain(); windG.gain.value = 0;
+  ruido().connect(wf); wf.connect(windG); windG.connect(bus);
+  const wl = AC.createOscillator(); wl.frequency.value = .06; const wlg = AC.createGain(); wlg.gain.value = 240; wl.connect(wlg); wlg.connect(wf.frequency); wl.start();
+  // o calor do abraço: Ré maior com nona
+  warmG = AC.createGain(); warmG.gain.value = 0;
+  const wmf = biq("lowpass", 1100, .5); warmG.connect(wmf); wmf.connect(bus);
+  for (const m of [62, 66, 69, 73, 76]){ osc("sine", hz(m), .04, warmG, -5); osc("sine", hz(m), .04, warmG, 5); }
+  // as vozes das emoções que soam o tempo todo
+  VOZ.raiva = AC.createGain(); VOZ.raiva.gain.value = 0;
+  const rf = biq("lowpass", 240, 3); ruido().connect(rf); rf.connect(VOZ.raiva); VOZ.raiva.connect(bus);
+  VOZ.odio = AC.createGain(); VOZ.odio.gain.value = 0;
+  const of = biq("lowpass", 260, .8); of.connect(VOZ.odio); VOZ.odio.connect(bus);
+  osc("sawtooth", hz(33), .5, of); osc("sawtooth", hz(34), .5, of);
+  VOZ.depressao = AC.createGain(); VOZ.depressao.gain.value = 0; VOZ.depressao.connect(bus);
+  osc("sine", hz(31), .8, VOZ.depressao); osc("sine", hz(43), .25, VOZ.depressao);
+  danceF = biq("lowpass", 700, .7); danceF.connect(bus);
+  const t = AC.currentTime;
+  droneG.gain.setTargetAtTime(.22, t, 2); windG.gain.setTargetAtTime(.05, t, 2);
+}
+function conecta(node, x, dest){
+  if (AC.createStereoPanner){ const p = AC.createStereoPanner(); p.pan.value = clamp(x * 2 - 1, -1, 1) * .7; node.connect(p); p.connect(dest || bus); }
+  else node.connect(dest || bus);
+}
+/* sino suave, como vidro debaixo d'água */
+function sino(m, vel, x, dur = 3){
+  if (!AC) return;
+  const t = AC.currentTime, f = hz(m), g = AC.createGain();
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.18 * vel, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  conecta(g, x);
+  for (const [mul, a, dec] of [[1, 1, dur], [2.005, .2, dur * .45], [3.01, .05, dur * .2]]){
+    const o = AC.createOscillator(); o.type = "sine"; o.frequency.value = f * mul;
+    const og = AC.createGain(); og.gain.setValueAtTime(a, t); og.gain.exponentialRampToValueAtTime(.0001, t + dec);
+    o.connect(og); og.connect(g); o.start(t); o.stop(t + dec + .05);
+  }
+}
+/* o coração da ansiedade: tum-tum */
+function coracao(v){
+  if (!AC || v < .02) return;
+  const t = AC.currentTime;
+  for (const [dt, a] of [[0, 1], [.17, .65]]){
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.frequency.setValueAtTime(75, t + dt); o.frequency.exponentialRampToValueAtTime(40, t + dt + .13);
+    g.gain.setValueAtTime(0, t + dt); g.gain.linearRampToValueAtTime(.55 * v * a, t + dt + .012); g.gain.exponentialRampToValueAtTime(.0001, t + dt + .24);
+    o.connect(g); g.connect(master); o.start(t + dt); o.stop(t + dt + .3);
+  }
+}
+/* o suspiro da tristeza: duas notas que caem */
+function suspiro(v, x){
+  if (!AC || v < .02) return;
+  const t = AC.currentTime;
+  [[65, 0], [62, .85]].forEach(([m, dt]) => {
+    const o = AC.createOscillator(), g = AC.createGain(); o.type = "triangle";
+    o.frequency.setValueAtTime(hz(m), t + dt); o.frequency.linearRampToValueAtTime(hz(m - .35), t + dt + 1.6);
+    g.gain.setValueAtTime(0, t + dt); g.gain.linearRampToValueAtTime(.07 * v, t + dt + .3); g.gain.exponentialRampToValueAtTime(.0001, t + dt + 2.4);
+    o.connect(g); conecta(g, x); o.start(t + dt); o.stop(t + dt + 2.5);
+  });
+}
+/* o arrepio do medo: uma nota aguda que treme */
+function tremor(v, x){
+  if (!AC || v < .02) return;
+  const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(), lfo = AC.createOscillator(), lg = AC.createGain();
+  o.type = "sine"; o.frequency.setValueAtTime(hz(81), t); o.frequency.exponentialRampToValueAtTime(hz(84), t + .5);
+  lfo.frequency.value = 13; lg.gain.value = .5; lfo.connect(lg);
+  const amp = AC.createGain(); amp.gain.value = .5; lg.connect(amp.gain);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.07 * v, t + .05); g.gain.exponentialRampToValueAtTime(.0001, t + .9);
+  o.connect(amp); amp.connect(g); conecta(g, x); o.start(t); lfo.start(t); o.stop(t + 1); lfo.stop(t + 1);
+}
+/* a explosão da raiva */
+function rosnado(v){
+  if (!AC || v < .02) return;
+  const t = AC.currentTime, s = AC.createBufferSource(); s.buffer = noiseBuf;
+  const f = biq("lowpass", 900, 4); f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(110, t + .7);
+  const g = AC.createGain(); g.gain.setValueAtTime(.35 * v, t); g.gain.exponentialRampToValueAtTime(.0001, t + .8);
+  s.connect(f); f.connect(g); g.connect(bus); s.start(t); s.stop(t + .85);
+}
+/* um sopro: quando um fantasma é pego, solto ou aparece */
+function sopro(x, sobe, v = 1){
+  if (!AC) return;
+  const t = AC.currentTime, s = AC.createBufferSource(); s.buffer = noiseBuf;
+  const f = biq("bandpass", sobe ? 300 : 1600, 1.3);
+  f.frequency.setValueAtTime(sobe ? 300 : 1600, t); f.frequency.exponentialRampToValueAtTime(sobe ? 1700 : 280, t + .6);
+  const g = AC.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.09 * v, t + .06); g.gain.exponentialRampToValueAtTime(.0001, t + .7);
+  s.connect(f); f.connect(g); conecta(g, x); s.start(t); s.stop(t + .75);
+}
+function arpejo(lista, v, x, passo = 90){ lista.forEach((m, i) => setTimeout(() => sino(m, v, x, 4.5), i * passo)); }
+
+/* ═════════════ a música da dança ═════════════ */
+const BPM = 96, STEP = 60 / BPM / 2;
+const ACORDES = [[50, 57, 62, 66, 69], [47, 54, 59, 62, 66], [43, 50, 55, 59, 62], [45, 52, 57, 61, 64]];   // D · Bm · G · A
+const DANCA = { on: false, next: 0, step: 0, energia: 0, ultBumbo: -9 };
+function bumbo(t, v){
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.frequency.setValueAtTime(115, t); o.frequency.exponentialRampToValueAtTime(44, t + .14);
+  g.gain.setValueAtTime(.55 * v, t); g.gain.exponentialRampToValueAtTime(.0001, t + .32);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + .35); DANCA.ultBumbo = t;
+}
+function chiado(t, v, f = 6800, dur = .05, tipo = "highpass"){
+  const s = AC.createBufferSource(); s.buffer = noiseBuf;
+  const fl = biq(tipo, f, .8), g = AC.createGain();
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  s.connect(fl); fl.connect(g); g.connect(bus); s.start(t, rnd()); s.stop(t + dur + .02);
+}
+function pad(ch, t){
+  const dur = 8 * STEP;
+  for (const m of ch){
+    const o = AC.createOscillator(), g = AC.createGain(); o.type = "triangle"; o.frequency.value = hz(m); o.detune.value = (rnd() - .5) * 10;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.032, t + .5); g.gain.setValueAtTime(.032, t + dur - .3); g.gain.linearRampToValueAtTime(0, t + dur + .4);
+    o.connect(g); g.connect(danceF); o.start(t); o.stop(t + dur + .5);
+  }
+  const b = AC.createOscillator(), bg = AC.createGain(); b.type = "sine"; b.frequency.value = hz(ch[0] - 12);
+  bg.gain.setValueAtTime(.3, t); bg.gain.exponentialRampToValueAtTime(.0001, t + 1.6);
+  b.connect(bg); bg.connect(master); b.start(t); b.stop(t + 1.7);
+}
+setInterval(() => {
+  if (!AC || fase !== 2 || !jogando){ DANCA.on = false; return; }
+  if (!DANCA.on){ DANCA.on = true; DANCA.next = AC.currentTime + .1; DANCA.step = 0; }
+  const e = DANCA.energia;
+  danceF.frequency.setTargetAtTime(600 + e * 2600, AC.currentTime, .3);
+  while (DANCA.next < AC.currentTime + .12){
+    const s = DANCA.step % 32, b = s % 8, t = DANCA.next;
+    if (b === 0) pad(ACORDES[(s / 8) | 0], t);
+    if (b === 0 || b === 4) bumbo(t, .55 + .45 * e);
+    if ((b === 2 || b === 6) && e > .25) chiado(t, .12 * e, 1500, .12, "bandpass");
+    chiado(t, (b % 2 ? .05 : .03) * (.3 + e));
+    DANCA.next += STEP; DANCA.step++;
+  }
+}, 25);
+const pulsoBatida = () => AC ? Math.exp(-Math.max(0, AC.currentTime - DANCA.ultBumbo) * 6) : 0;
+
+/* ═════════════ tela ═════════════ */
+const cv = $("cv"), ctx = cv.getContext("2d");
+const lay = document.createElement("canvas"), L = lay.getContext("2d");
+const glow = document.createElement("canvas"), G = glow.getContext("2d");
+ctx.filter = "blur(2px)"; const BLOOM = ctx.filter === "blur(2px)"; ctx.filter = "none";
+let W = 0, H = 0, DPR = 1, VIN = null;
+const BASE = () => Math.min(W, H) * .105;
+const CORACAO = { x: 0, y: 0, r: 0, brilho: 0 };
+function sprite(size, stops){
+  const c = document.createElement("canvas"); c.width = c.height = size;
+  const x = c.getContext("2d"), g = x.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  for (const [o, col] of stops) g.addColorStop(o, col);
+  x.fillStyle = g; x.fillRect(0, 0, size, size); return c;
+}
+const DOT = sprite(32, [[0, "rgba(255,255,255,1)"], [.24, "rgba(255,255,255,.9)"], [.5, "rgba(215,222,255,.22)"], [1, "rgba(200,210,255,0)"]]);
+const DOTW = sprite(32, [[0, "rgba(255,248,238,1)"], [.24, "rgba(255,236,212,.9)"], [.5, "rgba(255,200,150,.22)"], [1, "rgba(255,190,140,0)"]]);
+const PUFF = sprite(256, [[0, "rgba(160,164,182,.55)"], [.3, "rgba(140,144,162,.32)"], [.65, "rgba(120,124,140,.1)"], [1, "rgba(110,114,130,0)"]]);
+function resize(){
+  DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+  cv.width = lay.width = W * DPR; cv.height = lay.height = H * DPR;
+  glow.width = (W * DPR) >> 1; glow.height = (H * DPR) >> 1;
+  CORACAO.x = W / 2; CORACAO.y = H * .87; CORACAO.r = Math.min(W, H) * .1;
+  VIN = ctx.createRadialGradient(W / 2, H * .45, Math.min(W, H) * .25, W / 2, H * .45, Math.max(W, H) * .78);
+  VIN.addColorStop(0, "rgba(0,0,0,0)"); VIN.addColorStop(1, "rgba(0,0,0,.82)");
+}
+
+/* fumaça: nuvens macias que andam devagar e que a mão empurra */
+const PUFFS = Array.from({ length: 28 }, (_, i) => ({ x: rnd() * 1.4 - .2, y: i < 7 ? .55 + rnd() * .55 : .05 + rnd() * 1, r: .22 + rnd() * .42, a: i < 7 ? .03 + rnd() * .04 : .05 + rnd() * .08,
+  sp: (rnd() - .5) * .014, ph: rnd() * TAU, frente: i < 7, vx: 0, vy: 0 }));
+const POEIRA = Array.from({ length: 110 }, () => ({ x: rnd(), y: rnd(), sp: .004 + rnd() * .012, ph: rnd() * TAU, a: .08 + rnd() * .25 }));
+function passoFumaca(dt){
+  for (const p of PUFFS){
+    p.x += (p.sp + p.vx) * dt; p.y += p.vy * dt;
+    p.vx *= Math.exp(-dt * .5); p.vy *= Math.exp(-dt * .5);
+    if (p.x > 1.35) p.x = -.35; if (p.x < -.35) p.x = 1.35;
+    const px = p.x * W, py = p.y * H, r = p.r * Math.max(W, H) * .5;
+    for (const f of FORCAS){
+      const d = Math.hypot(px - f.x, py - f.y);
+      if (d < r){ const s = 1 - d / r; p.vx += f.vx / W * s * dt * .9; p.vy += f.vy / H * s * dt * .9; }
+    }
+    p.vy += ((p.frente ? .75 : .5) - p.y) * dt * .02;
+  }
+}
+function desenhaFumaca(t, frente){
+  for (const p of PUFFS){
+    if (p.frente !== frente) continue;
+    const x = p.x * W + Math.sin(t * .07 + p.ph) * 40, y = p.y * H + Math.cos(t * .05 + p.ph) * 26, r = p.r * Math.max(W, H);
+    ctx.globalAlpha = p.a * (.75 + .25 * Math.sin(t * .2 + p.ph));
+    ctx.drawImage(PUFF, x - r, y - r, r * 2, r * 2);
+  }
+  ctx.globalAlpha = 1;
+}
+function desenhaPoeira(t){
+  ctx.fillStyle = "#c8cad8";
+  for (const p of POEIRA){
+    const y = ((p.y - t * p.sp) % 1 + 1) % 1 * H, x = p.x * W + Math.sin(t * .3 + p.ph) * 14;
+    ctx.globalAlpha = p.a * (.5 + .5 * Math.sin(t * .8 + p.ph)); ctx.fillRect(x, y, 1.3, 1.3);
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* ═════════════ os fantasmas ═════════════ */
+const EMO = [
+  { id: "ansiedade", nome: "anxiety", fem: true, chime: 74, area: [.14, .86, .18, .5], alfa: .9 },
+  { id: "tristeza", nome: "sadness", fem: true, chime: 62, area: [.14, .86, .3, .6], alfa: .85 },
+  { id: "raiva", nome: "anger", fem: true, chime: 57, area: [.14, .86, .2, .55], alfa: .9 },
+  { id: "odio", nome: "hate", fem: false, chime: 50, area: [.14, .86, .2, .55], alfa: .9 },
+  { id: "medo", nome: "fear", fem: false, chime: 69, area: [.08, .92, .28, .62], alfa: .8 },
+];
+const N = 300;
+/* silhueta: cabeça redonda, corpo que alarga um pouco e três caudas embaixo */
+function dentro(x, y){
+  if (y < -.2) return x * x + (y + .2) * (y + .2) < .4096;
+  if (Math.abs(x) > .64 + .05 * (y + .2)) return false;
+  return y < .6 + .13 * Math.cos(x / .66 * 3 * PI);
+}
+const HC = { x: 0, y: 0 };
+function amostra(){
+  const hx = new Float32Array(N), hy = new Float32Array(N);
+  for (let i = 0; i < N; i++){
+    let x, y; do { x = rnd() * 1.5 - .75; y = rnd() * 1.7 - .86; } while (!dentro(x, y));
+    if (i % 3 === 0){            // um terço vai para a borda: o contorno fica nítido
+      const l = Math.hypot(x, y + .05) || 1, ux = x / l, uy = (y + .05) / l;
+      for (let k = 0; k < 80 && dentro(x, y); k++){ x += ux * .015; y += uy * .015; }
+      x -= ux * .02; y -= uy * .02;
+    }
+    hx[i] = x; hy[i] = y;
+  }
+  return { hx, hy };
+}
+const FANT = EMO.map((e, i) => {
+  const { hx, hy } = amostra();
+  const g = { e, i, x: 0, y: 0, vx: 0, vy: 0, s: .15, sAlvo: 1, wx: .5, wy: .4, retarget: 0, seed: rnd() * 9,
+    vivo: false, aparece: 1e9, apar: 0, calm: 0, hug: 0, hugged: false, abracando: false, held: null, ordem: -1,
+    pulse: 0, kick: 0, coh: 0, cx: 0, cy: 0, lvl: 0, ultChime: 0, tearT: 1, beatT: 1, sighT: 3 + i, ashT: 0, raivaPh: rnd(), raivaFez: false, susto: 0,
+    dx: 0, dy: 0, hx, hy, px: new Float32Array(N), py: new Float32Array(N), vxp: new Float32Array(N), vyp: new Float32Array(N),
+    sz: new Float32Array(N), ph: new Float32Array(N), free: new Float32Array(N) };
+  for (let k = 0; k < N; k++){ g.sz[k] = .6 + rnd() * .8; g.ph[k] = rnd(); }
+  return g;
+});
+{ let sx = 0, sy = 0; for (const g of FANT) for (let k = 0; k < N; k++){ sx += g.hx[k]; sy += g.hy[k]; } HC.x = sx / (N * FANT.length); HC.y = sy / (N * FANT.length); }
+function nasce(g){
+  g.vivo = true; g.apar = 0;
+  g.x = W * (.42 + rnd() * .16); g.y = H * .36; g.s = .15; g.vx = (rnd() - .5) * 40; g.vy = 0;
+  novoAlvo(g);
+  const R = BASE();
+  for (let k = 0; k < N; k++){ const a = rnd() * TAU, r = rnd() * R * 2.2; g.px[k] = g.x + Math.cos(a) * r; g.py[k] = g.y + Math.sin(a) * r * .6; g.vxp[k] = g.vyp[k] = 0; }
+  sopro(g.x / W, true, .7);
+}
+function novoAlvo(g){
+  const a = g.e.area;
+  g.wx = lerp(a[0], a[1], rnd()); g.wy = lerp(a[2], a[3], rnd());
+  g.retarget = g.e.id === "ansiedade" ? 1 + rnd() * 1.5 : 4 + rnd() * 4;
+}
+const FX = [];
+function solta(x, y, vx, vy, gr, vida, sz, quente){ if (FX.length > 500) FX.shift(); FX.push({ x, y, vx, vy, gr, vida, idade: 0, sz, quente }); }
+function estoura(g, forca, quente){
+  const R = BASE() * g.s;
+  for (let k = 0; k < N; k++){
+    const dx = g.px[k] - g.x, dy = g.py[k] - g.y, d = Math.hypot(dx, dy) || 1, v = R * forca * (.5 + rnd());
+    g.vxp[k] += dx / d * v; g.vyp[k] += dy / d * v; g.free[k] = Math.max(g.free[k], .3);
+  }
+  if (quente) for (let i = 0; i < 40; i++){ const a = i / 40 * TAU; solta(g.x, g.y, Math.cos(a) * R * 2.4, Math.sin(a) * R * 2.4, 0, 1.4, R * .09, true); }
+}
+function abraca(g){
+  g.hugged = true; g.hug = 1; g.ordem = nAbr++; g.sAlvo = .5;
+  for (const m of GRAB) if (m.held === g) m.held = null;
+  g.held = null;
+  estoura(g, 1.2, true);
+  arpejo([62, 66, 69, 74, 78].map(m => m + (g.i % 2 ? 0 : 0)), .5, g.x / W, 110);
+  aviso(g.e.nome + " · embraced");
+  if (nAbr === FANT.length && !completo){
+    completo = true;
+    setTimeout(() => { aviso("you hugged all of your ghosts", 3200); arpejo([50, 57, 62, 66, 69, 74, 78, 81], .45, .5, 140); }, 1800);
+    setTimeout(() => {
+      aviso(modo === "camera" ? "now step back until the camera sees all of you<br>and dance with them" : "now click  2 · dance", 5200);
+      $("bF2").classList.add("chama");
+    }, 5600);
+  }
+}
+
+/* física: cada pontinho tem uma casa no corpo do fantasma e uma mola que o leva de volta */
+function passoFantasma(g, dt, t, now){
+  if (!g.vivo){ if (jogando && TEMPO > g.aparece) nasce(g); else return; }
+  g.apar = Math.min(1, g.apar + dt * .6);
+  const id = g.e.id, Rb = BASE();
+  // a calma vem do abraço
+  const calmAlvo = g.hugged ? 1 : fase === 2 ? Math.max(g.calm, .2) : g.hug * .45;
+  g.calm += (calmAlvo - g.calm) * (1 - Math.exp(-dt * (g.hugged ? .5 : 2)));
+  if (fase === 2 && !g.hugged) g.calm = Math.min(.96, g.calm + dt * .03);
+  const c = 1 - g.calm;
+  g.s += (g.sAlvo - g.s) * (1 - Math.exp(-dt * .9));
+  // para onde o fantasma vai
+  if (g.held){
+    const m = g.held, ox = g.x, oy = g.y, k = 1 - Math.exp(-dt * 12);
+    g.x += (m.px - g.x) * k; g.y += (m.py - g.y) * k; g.vx = (g.x - ox) / dt; g.vy = (g.y - oy) / dt;
+  } else {
+    let tx, ty, kk, dmp;
+    if (fase === 2){ tx = g.dx; ty = g.dy; kk = 14; dmp = 5; }
+    else if (g.hugged){
+      const a = PI * (1.04 + .92 * g.ordem / (FANT.length - 1)), r = Math.min(W, H) * .3;
+      tx = CORACAO.x + Math.cos(a) * r * 1.5; ty = CORACAO.y + Math.sin(a) * r + Math.sin(t * .8 + g.i) * 8; kk = 2.2; dmp = 2.6;
+    } else {
+      g.retarget -= dt; if (g.retarget < 0) novoAlvo(g);
+      tx = g.wx * W; ty = g.wy * H; kk = id === "depressao" ? .35 : .7; dmp = 1.6;
+      if (id === "ansiedade" && rnd() < dt * 3 * c){ g.vx += (rnd() - .5) * Rb * 7 * c; g.vy += (rnd() - .5) * Rb * 5 * c; }
+      for (const o of FANT){
+        if (o === g || !o.vivo || o.hugged) continue;
+        const dx = g.x - o.x, dy = g.y - o.y, d = Math.hypot(dx, dy) || 1, lim = Rb * (g.s + o.s) * 1.25;
+        if (d < lim){ g.vx += dx / d * (lim - d) * 3 * dt; g.vy += dy / d * (lim - d) * 3 * dt; }
+      }
+    }
+    g.vx += (tx - g.x) * kk * dt; g.vy += (ty - g.y) * kk * dt;
+    g.vx *= Math.exp(-dmp * dt); g.vy *= Math.exp(-dmp * dt);
+    g.x += g.vx * dt; g.y += g.vy * dt;
+  }
+  // o que cada emoção faz sozinha
+  g.kick *= Math.exp(-dt * 3);
+  g.lvl = c * clamp(g.s) * g.apar * (fase === 1 ? 1 : .25);
+  if (id === "ansiedade"){
+    g.beatT -= dt;
+    if (g.beatT < 0){ g.beatT = 60 / (122 - 70 * g.calm); if (c > .1){ coracao(g.lvl * .9); g.kick = Math.max(g.kick, .6 * c); } }
+  } else if (id === "tristeza"){
+    g.tearT -= dt; g.sighT -= dt;
+    if (g.tearT < 0 && c > .25){
+      g.tearT = .45 + rnd() * .4;
+      const R = Rb * g.s, lado = rnd() < .5 ? -1 : 1;
+      solta(g.cx + lado * .24 * R, g.cy + (-.08 - HC.y) * R, (rnd() - .5) * 6, R * .3, R * 2.2, 1.8, R * .06, false);
+    }
+    if (g.sighT < 0){ g.sighT = 4.5 + rnd() * 2.5; suspiro(g.lvl, g.x / W); }
+  } else if (id === "raiva"){
+    g.raivaPh = (g.raivaPh + dt / 2.4) % 1;
+    const p = g.raivaPh;
+    g.pulse = p < .82 ? Math.pow(p / .82, 2) : 1 - (p - .82) / .18;
+    if (p > .82 && !g.raivaFez){ g.raivaFez = true; if (c > .25){ estoura(g, 2.4 * c, false); rosnado(g.lvl); for (let i = 0; i < 10; i++) solta(g.x, g.y, (rnd() - .5) * Rb * 6, (rnd() - .5) * Rb * 6, 0, .6, Rb * g.s * .05, false); } }
+    if (p < .5) g.raivaFez = false;
+  } else if (id === "medo"){
+    // o medo foge da mão: quanto mais rápida a mão, mais ele se assusta
+    let perto = 0;
+    if (!g.held && !g.hugged && fase === 1) for (const f of FORCAS){
+      const dx = g.x - f.x, dy = g.y - f.y, d = Math.hypot(dx, dy) || 1, lim = Rb * g.s * 2.6;
+      if (d < lim){ const k = (1 - d / lim) * clamp(f.sp / 500, .25, 1.5) * c; perto = Math.max(perto, k); g.vx += dx / d * k * Rb * 14 * dt; g.vy += dy / d * k * Rb * 10 * dt; }
+    }
+    if (perto > .35 && g.susto < .4 && now - (g.ultSusto || 0) > 900){ g.ultSusto = now; tremor(g.lvl, g.x / W); }
+    g.susto = Math.max(perto, (g.susto || 0) * Math.exp(-dt * 1.2));
+    g.tremT = (g.tremT || 4) - dt;
+    if (g.tremT < 0){ g.tremT = 5 + rnd() * 3; tremor(g.lvl * .45, g.x / W); }
+  } else if (id === "depressao"){
+    g.ashT -= dt;
+    if (g.ashT < 0 && c > .2){
+      g.ashT = .12;
+      const k = (rnd() * N) | 0;
+      if (g.hy[k] > .15){ g.free[k] = 1.6; g.vyp[k] += Rb * g.s * .5; }
+    }
+  }
+  if (AC){
+    const at = AC.currentTime;
+    if (id === "raiva") VOZ.raiva.gain.setTargetAtTime(g.lvl * (.04 + .14 * g.pulse), at, .08);
+    if (id === "odio") VOZ.odio.gain.setTargetAtTime(g.lvl * .07, at, .3);
+    if (id === "depressao") VOZ.depressao.gain.setTargetAtTime(g.lvl * .1 * (.6 + .4 * Math.sin(t * .9)), at, .3);
+  }
+  // abraço em andamento
+  if (!g.hugged && fase === 1){
+    if (g.abracando) g.hug = Math.min(1, g.hug + dt / 2.3); else g.hug = Math.max(0, g.hug - dt * .35);
+    if (g.hug >= 1) abraca(g);
+  }
+  // os pontinhos
+  const R = Rb * g.s;
+  const pulso = fase === 2 ? pulsoBatida() : 0;
+  const amp = lerp({ ansiedade: .05, tristeza: .02, raiva: .03, odio: .02, depressao: .012, medo: .025 }[id], .03, g.calm);
+  const freq = lerp({ ansiedade: 1.7, tristeza: .25, raiva: .5, odio: .4, depressao: .15, medo: 1.1 }[id], .22, g.calm);
+  const breath = 1 + amp * Math.sin(t * TAU * freq + g.seed) + g.kick * .07 + pulso * .06;
+  const K = fase === 2 ? 60 - 34 * DANCA.energia : 60;
+  const swirl = id === "odio" ? c * 1.6 : 0;
+  let soma = 0, sx = 0, sy = 0, toque = 0;
+  const forcas = FORCAS.filter(f => Math.hypot(f.x - g.x, f.y - g.y) < R * 1.6 + f.r);
+  const suave = g.abracando ? .3 : 1;
+  for (let k = 0; k < N; k++){
+    let x = g.hx[k], y = g.hy[k];
+    if (y > 0) x += Math.sin(t * 2.1 + y * 6 + g.seed + x * 2) * .05 * y * (1 + Math.min(2, Math.hypot(g.vx, g.vy) / (R * 3)));
+    if (id === "ansiedade"){ x += c * .026 * Math.sin(t * 31 + g.ph[k] * 20); y += c * .026 * Math.cos(t * 37 + g.ph[k] * 17); }
+    else if (id === "tristeza"){ y += c * (.13 * x * x + .04); }
+    else if (id === "raiva"){ const sw = 1 + c * .14 * g.pulse; x *= sw; y = (y + .05) * sw - .05; }
+    else if (id === "odio"){ const dx = x, dy = y + .05, a = Math.atan2(dy, dx), r = 1 - c * .1 + c * .18 * Math.pow(Math.max(0, Math.sin(a * 8 + t * 1.3)), 4); x = dx * r; y = dy * r - .05; }
+    else if (id === "depressao"){ y = y * (1 - c * .08) + c * .12; x *= 1 + c * .07 * Math.max(0, y); }
+    else if (id === "medo"){ const enc = 1 - c * (.1 + .22 * g.susto); x = x * enc + (c * .012 + g.susto * c * .03) * Math.sin(t * 46 + g.ph[k] * 9); y = (y + .05) * enc - .05 + c * .06 * g.susto; }
+    const tx = g.x + x * breath * R, ty = g.y + y * breath * R;
+    let px = g.px[k], py = g.py[k], vx = g.vxp[k], vy = g.vyp[k];
+    const livre = g.free[k] > 0, kk = livre ? K * .05 : K;
+    vx += (tx - px) * kk * dt; vy += (ty - py) * kk * dt;
+    if (swirl){ vx += -(py - g.y) * swirl * dt; vy += (px - g.x) * swirl * dt; }
+    for (const f of forcas){
+      const dx = px - f.x, dy = py - f.y, d2 = dx * dx + dy * dy;
+      if (d2 < f.r2){
+        const d = Math.sqrt(d2) || 1, s = 1 - d / f.r;
+        vx += dx / d * s * f.push * suave * dt; vy += dy / d * s * f.push * suave * dt;
+        vx += (f.vx - vx) * s * 7 * dt; vy += (f.vy - vy) * s * 7 * dt;
+        if (f.sp > 650 && !g.abracando) g.free[k] = Math.max(g.free[k], .4 * s);
+        toque += s;
+      }
+    }
+    const dmp = livre ? 1.4 : 7;
+    vx *= Math.exp(-dmp * dt); vy *= Math.exp(-dmp * dt);
+    px += vx * dt; py += vy * dt;
+    if (livre) g.free[k] -= dt;
+    g.px[k] = px; g.py[k] = py; g.vxp[k] = vx; g.vyp[k] = vy;
+    soma += Math.hypot(px - tx, py - ty); sx += px; sy += py;
+  }
+  g.coh = soma / N / R; g.cx = sx / N; g.cy = sy / N;
+  // tocar faz som: notas de vidro, mais graves para as emoções mais pesadas
+  if (toque > 4 && now - g.ultChime > 150 && fase === 1){
+    g.ultChime = now; stats.toques++;
+    sino(nota((rnd() * 7) | 0, g.e.chime), clamp(toque / 40, .15, .6), g.x / W, 2.5);
+    g.kick = Math.max(g.kick, .4);
+  }
+}
+
+/* rosto: recortado no brilho, como buracos na luz */
+function quad(ex, ey, s, w, it, ot, bo, R){
+  X.beginPath();
+  X.moveTo(ex - s * w * R, ey + it * R); X.lineTo(ex + s * w * R, ey + ot * R);
+  X.lineTo(ex + s * w * R, ey + bo * R); X.quadraticCurveTo(ex, ey + (bo + .04) * R, ex - s * w * R, ey + bo * R);
+  X.closePath(); X.fill();
+}
+let X = L;
+function rosto(g, t, C){
+  X = C || L; const furo = !C;
+  const R = BASE() * g.s, A = clamp(1 - g.coh * 3.2) * g.apar;
+  if (A < .02) return;
+  const cx = g.cx - HC.x * R, ey = g.cy + (-.2 - HC.y) * R, my = g.cy + (.12 - HC.y) * R, id = g.e.id;
+  const aE = A * clamp(1 - g.calm * 2), aC = A * clamp(g.calm * 2 - 1);
+  const fy = (ey + my) / 2, rosto14 = () => { X.translate(cx, fy); X.scale(1.45, 1.45); X.translate(-cx, -fy); };   // rosto grande o bastante para ler entre os pontos
+  X.save(); rosto14(); if (furo){ X.globalCompositeOperation = "destination-out"; X.fillStyle = X.strokeStyle = "#000"; } else { X.fillStyle = X.strokeStyle = "#040406"; } X.lineCap = "round"; X.lineJoin = "round";
+  if (aE > 0){
+    X.globalAlpha = aE * (furo ? 1 : .8);
+    for (const s of [-1, 1]){
+      const ex = cx + s * .24 * R;
+      if (id === "ansiedade"){ X.beginPath(); X.ellipse(ex + Math.sin(t * 40) * R * .008, ey, .1 * R, .13 * R, 0, 0, TAU); X.fill(); }
+      else if (id === "tristeza") quad(ex, ey + .03 * R, s, .09, -.11, 0, .06, R);
+      else if (id === "medo"){ X.beginPath(); X.ellipse(ex + Math.sin(t * 50) * R * .006, ey - .01 * R, .085 * R, .15 * R, s * .18, 0, TAU); X.fill(); }
+      else if (id === "raiva") quad(ex, ey, s, .1, .03, -.1, .07, R);
+      else if (id === "odio") quad(ex, ey, s, .11, .035, -.045, .04, R);
+      else { X.beginPath(); X.ellipse(ex, ey + .05 * R, .1 * R, .035 * R, 0, 0, PI); X.fill(); }
+    }
+    X.lineWidth = .05 * R; X.beginPath();
+    if (id === "ansiedade"){ X.ellipse(cx, my + .02 * R, .045 * R, .065 * R, 0, 0, TAU); X.fill(); }
+    else if (id === "medo"){ X.lineWidth = .04 * R; for (let i = 0; i <= 8; i++){ const x = cx + (i / 8 - .5) * .2 * R, y = my + .05 * R + Math.sin(i * 1.6 + t * 9) * .022 * R; i ? X.lineTo(x, y) : X.moveTo(x, y); } X.stroke(); }
+    else if (id === "tristeza"){ X.arc(cx, my + .14 * R, .12 * R, 1.25 * PI, 1.75 * PI); X.stroke(); }
+    else if (id === "raiva"){ for (let i = 0; i <= 6; i++){ const x = cx + (i / 6 - .5) * .28 * R, y = my + (i % 2 ? -.03 : .03) * R; i ? X.lineTo(x, y) : X.moveTo(x, y); } X.stroke(); }
+    else if (id === "odio"){ X.lineWidth = .04 * R; X.moveTo(cx - .12 * R, my - .01 * R); X.lineTo(cx + .12 * R, my + .02 * R); X.stroke(); }
+    else { X.lineWidth = .035 * R; X.moveTo(cx - .09 * R, my + .07 * R); X.quadraticCurveTo(cx, my + .03 * R, cx + .09 * R, my + .07 * R); X.stroke(); }
+  }
+  if (aC > 0){
+    X.globalAlpha = aC * (furo ? 1 : .8); X.lineWidth = .05 * R;
+    for (const s of [-1, 1]){ X.beginPath(); X.arc(cx + s * .24 * R, ey + .06 * R, .085 * R, 1.15 * PI, 1.85 * PI); X.stroke(); }
+    X.beginPath(); X.arc(cx, my - .05 * R, .11 * R, .15 * PI, .85 * PI); X.stroke();
+  }
+  X.restore();
+  if (furo && (id === "ansiedade" || id === "medo") && aE > .1){          // pupilas que não param quietas
+    X.save(); rosto14(); X.globalAlpha = aE;
+    for (const s of [-1, 1]){
+      const md = id === "medo";
+      const px = md ? cx + s * .24 * R + Math.sin(t * 50) * .01 * R : cx + s * .24 * R + Math.sin(t * 6.3 + s) * .05 * R + Math.sin(t * 17) * .015 * R;
+      const py = md ? ey + .02 * R : ey + Math.cos(t * 4.7) * .06 * R, r = (md ? .06 : .1) * R;
+      X.drawImage(DOT, px - r, py - r, r * 2, r * 2);
+    }
+    X.restore();
+  }
+}
+function desenhaFantasma(g, t){
+  const R = BASE() * g.s, r0 = R * .068, c = 1 - g.calm, id = g.e.id;
+  const base = lerp(g.e.alfa, 1, g.calm) * g.apar;
+  const brilho = 1 + (fase === 2 ? pulsoBatida() * .3 : 0);
+  for (let k = 0; k < N; k++){
+    let a = base * brilho;
+    if (id === "raiva" && c > .1 && Math.sin(t * 23 + g.ph[k] * 40) > .55) a *= 1 - .6 * c;
+    if (g.free[k] > 0) a *= .8;
+    const sz = r0 * g.sz[k];
+    L.globalAlpha = Math.min(1, a);
+    L.drawImage(g.ph[k] < g.calm * .9 ? DOTW : DOT, g.px[k] - sz, g.py[k] - sz, sz * 2, sz * 2);
+  }
+  L.globalAlpha = 1;
+  rosto(g, t);
+  if (g.hug > 0 && !g.hugged){              // o abraço enchendo, ponto a ponto
+    const n = 44, cheio = Math.floor(g.hug * n);
+    for (let i = 0; i < n; i++){
+      const a = -PI / 2 + i / n * TAU, rr = R * 1.18, on = i < cheio, s = on ? R * .09 : R * .05;
+      L.globalAlpha = on ? .95 : .18;
+      L.drawImage(DOTW, g.cx + Math.cos(a) * rr - s, g.cy + Math.sin(a) * rr - s, s * 2, s * 2);
+    }
+    L.globalAlpha = 1;
+  }
+}
+function passoFX(dt){
+  for (let i = FX.length - 1; i >= 0; i--){
+    const p = FX[i]; p.idade += dt;
+    if (p.idade > p.vida){ FX.splice(i, 1); continue; }
+    p.vx *= Math.exp(-dt * 1.6); p.vy = p.vy * Math.exp(-dt * 1.6) + p.gr * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    const f = 1 - p.idade / p.vida;
+    L.globalAlpha = f * .9; L.drawImage(p.quente ? DOTW : DOT, p.x - p.sz, p.y - p.sz, p.sz * 2, p.sz * 2);
+  }
+  L.globalAlpha = 1;
+}
+
+/* ═════════════ mãos, mouse e corpo ═════════════ */
+const video = $("video");
+let modo = "parado", fase = 1, jogando = false, completo = false, nAbr = 0;
+const stats = { toques: 0 };
+let FORCAS = [];
+const novaMao = () => ({ on: false, visto: 0, lm: null, F: [], palm: { x: 0, y: 0 }, size: 50, ab: 1, pin: false, armado: false, held: null, px: 0, py: 0, vx: 0, vy: 0 });
+const MAOS = { L: novaMao(), R: novaMao() };
+const MOUSE = Object.assign(novaMao(), { x: -1e4, y: -1e4, down: false, rastro: [] });
+const GRAB = [MAOS.L, MAOS.R, MOUSE];
+const OSSOS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+const PONTAS = [4, 8, 12, 16, 20];
+function paraTela(p){
+  const vw = video.videoWidth || 640, vh = video.videoHeight || 480, va = vw / vh, sa = W / H;
+  let x = 1 - p.x, y = p.y;                       // espelho: a tela é um espelho
+  if (sa > va){ const vis = va / sa; y = (y - .5) / vis + .5; } else { const vis = sa / va; x = (x - .5) / vis + .5; }
+  return { x: x * W, y: y * H, v: p.visibility === undefined ? 1 : p.visibility };
+}
+let longeT = 0, semMaoT = 0, ultMaos = 0;
+function onHands(res){
+  const now = performance.now(), dt = clamp((now - (ultMaos || now)) / 1000, 0, .2); ultMaos = now;
+  const lista = (res && res.landmarks || []).map(lm => lm.map(paraTela));
+  lista.sort((a, b) => a[0].x - b[0].x);
+  if (lista.length === 1){
+    const vivo = s => MAOS[s].on && now - MAOS[s].visto < 350;
+    const s = vivo("L") && !vivo("R") ? "L" : vivo("R") && !vivo("L") ? "R" : (lista[0][8].x < W / 2 ? "L" : "R");
+    atualizaMao(MAOS[s], lista[0], now);
+  } else if (lista.length >= 2){ atualizaMao(MAOS.L, lista[0], now); atualizaMao(MAOS.R, lista[1], now); }
+  // longe da câmera? a mão fica pequena: hora de dançar
+  const maior = lista.reduce((m, lm) => Math.max(m, Math.hypot(lm[9].x - lm[0].x, lm[9].y - lm[0].y)), 0);
+  if (lista.length && maior < Math.min(W, H) * .045) longeT += dt; else longeT = 0;
+  if (!lista.length) semMaoT += dt; else semMaoT = 0;
+  if (fase === 1 && jogando && (completo ? (longeT > .8 || semMaoT > 2.5) : longeT > 1.6)) setFase(2, true);
+}
+function atualizaMao(m, lm, now){
+  if (!m.on || now - m.visto > 400){ m.F = []; m.armado = false; if (m.pin){ m.pin = false; largar(m); } }
+  const dt = Math.max(.012, (now - (m.visto || now - 33)) / 1000);
+  const size = Math.hypot(lm[9].x - lm[0].x, lm[9].y - lm[0].y) || 50;
+  const palm = [0, 5, 9, 13, 17].reduce((a, i) => ({ x: a.x + lm[i].x / 5, y: a.y + lm[i].y / 5 }), { x: 0, y: 0 });
+  const pts = PONTAS.map(i => lm[i]).concat([palm]);
+  m.F = pts.map((p, i) => {
+    const o = m.F[i], vx = o ? (p.x - o.x) / dt : 0, vy = o ? (p.y - o.y) / dt : 0;
+    return { x: p.x, y: p.y, vx: o ? lerp(o.vx, vx, .5) : 0, vy: o ? lerp(o.vy, vy, .5) : 0, r: i === 5 ? size * 1.15 : size * .6 };
+  });
+  m.lm = lm; m.size = size; m.palm = palm; m.on = true; m.visto = now;
+  const ab = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y) / size;
+  m.ab += (ab - m.ab) * .8;
+  const rx = (lm[4].x + lm[8].x) / 2, ry = (lm[4].y + lm[8].y) / 2;
+  const nvx = (rx - m.px) / dt, nvy = (ry - m.py) / dt;
+  m.vx = lerp(m.vx, nvx, .4); m.vy = lerp(m.vy, nvy, .4);
+  m.px += (rx - m.px) * (m.px ? .6 : 1); m.py += (ry - m.py) * (m.py ? .6 : 1);
+  if (!m.pin){ if (m.ab > .5) m.armado = true; if (m.armado && m.ab < .34){ m.pin = true; m.armado = false; pegar(m); } }
+  else if (m.ab > .5){ m.pin = false; largar(m); }
+}
+function pegar(m){
+  initAudio();
+  if (fase !== 1) return;
+  let best = null, bd = 1e9;
+  for (const g of FANT){
+    if (!g.vivo || g.held) continue;
+    const R = BASE() * g.s, d = Math.hypot(m.px - g.cx, m.py - g.cy);
+    if (d < R * 1.05 && d / g.s < bd){ bd = d / g.s; best = g; }
+  }
+  if (best){ m.held = best; best.held = m; best.kick = 1; sopro(best.x / W, true, .8); }
+}
+function largar(m){
+  const g = m.held; m.held = null;
+  if (!g) return;
+  g.held = null; g.vx = m.vx * .5; g.vy = m.vy * .5; sopro(g.x / W, false, .5);
+}
+cv.addEventListener("pointermove", e => { MOUSE.x = e.clientX; MOUSE.y = e.clientY; });
+cv.addEventListener("pointerdown", e => { MOUSE.down = true; MOUSE.x = e.clientX; MOUSE.y = e.clientY; initAudio(); if (modo === "parado") usaMouse(true); });
+addEventListener("pointerup", () => { MOUSE.down = false; });
+function passoMouse(now){
+  if (modo !== "mouse") return;
+  const m = MOUSE, dt = Math.max(.012, (now - (m.visto || now - 16)) / 1000);
+  const nvx = (m.x - m.px) / dt, nvy = (m.y - m.py) / dt;
+  m.vx = lerp(m.vx, nvx, .35); m.vy = lerp(m.vy, nvy, .35);
+  m.px = m.x; m.py = m.y; m.on = m.x > -1e3; m.visto = now;
+  m.F = m.on ? [{ x: m.x, y: m.y, vx: m.vx, vy: m.vy, r: Math.min(W, H) * .05 }] : [];
+  m.palm = { x: m.x, y: m.y };
+  if (m.down && !m.pin){ m.pin = true; pegar(m); } else if (!m.down && m.pin){ m.pin = false; largar(m); }
+  m.rastro.push({ x: m.x, y: m.y }); if (m.rastro.length > 220) m.rastro.shift();
+}
+function montaForcas(now){
+  FORCAS = [];
+  if (fase !== 1) return;
+  for (const m of GRAB){
+    if (!m.on || now - m.visto > 250 || (m === MOUSE) !== (modo === "mouse")) continue;
+    for (const f of m.F){ const sp = Math.hypot(f.vx, f.vy); FORCAS.push({ x: f.x, y: f.y, vx: f.vx, vy: f.vy, r: f.r, r2: f.r * f.r, sp, push: 2200 + sp * 2.2 }); }
+  }
+}
+function detectaAbraco(now){
+  for (const g of FANT) g.abracando = false;
+  if (fase !== 1) return;
+  const vis = [MAOS.L, MAOS.R].filter(m => modo === "camera" && m.on && now - m.visto < 250);
+  CORACAO.brilho *= .9;
+  for (const g of FANT){
+    if (!g.vivo || g.hugged) continue;
+    const R = BASE() * g.s, c = { x: g.cx, y: g.cy };
+    if (vis.length === 2){
+      const a = vis[0].palm, b = vis[1].palm;
+      if ((a.x - c.x) * (b.x - c.x) < 0 && dist(a, c) < R * 1.9 && dist(b, c) < R * 1.9) g.abracando = true;
+    }
+    if (g.held && dist(c, CORACAO) < CORACAO.r * 1.15){ g.abracando = true; CORACAO.brilho = 1; }
+  }
+}
+
+/* o corpo inteiro: MediaPipe Pose */
+const BODY = { ok: false, P: null, visto: 0, sw: 100, head: null, prevHipY: null, prevT: 0, ultPulo: 0, pertoT: 0, ult: {}, vel: {} };
+const ANC = [16, 15, 0, 28, 24];            // cada fantasma dança preso a uma parte: mãos, cabeça, pés
+const OSSOS_CORPO = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
+function onPose(res){
+  const now = performance.now(), lm = res && res.landmarks && res.landmarks[0];
+  if (!lm){ BODY.ok = false; return; }
+  const P = lm.map(paraTela), dt = clamp((now - (BODY.prevT || now - 33)) / 1000, .01, .2); BODY.prevT = now;
+  const sw = Math.max(30, dist(P[11], P[12]));
+  BODY.sw = BODY.ok ? lerp(BODY.sw, sw, .3) : sw;
+  BODY.P = P; BODY.ok = true; BODY.visto = now;
+  BODY.head = { x: P[0].x, y: P[0].y };
+  // energia: quanto mãos e pés se mexem
+  let e = 0;
+  for (const i of [15, 16, 27, 28]){
+    const o = BODY.ult[i], p = P[i];
+    const v = o ? Math.hypot(p.x - o.x, p.y - o.y) / dt / BODY.sw : 0;
+    BODY.vel[i] = v; BODY.ult[i] = { x: p.x, y: p.y };
+    if (p.v > .4) e += Math.min(6, v);
+    // mão rápida toca uma nota: mais alto na tela, mais agudo
+    if ((i === 15 || i === 16) && v > 3.2 && p.v > .5 && now - (BODY["n" + i] || 0) > 230){
+      BODY["n" + i] = now;
+      sino(nota(Math.round(clamp(1 - p.y / H) * 10), 62), clamp(v / 9, .2, .6), p.x / W, 2.2);
+      const g = FANT[ANC.indexOf(i)]; if (g) g.kick = 1;
+    }
+  }
+  DANCA.energia = lerp(DANCA.energia, clamp(e / 8), .08);
+  // pulo
+  const hy = (P[23].y + P[24].y) / 2;
+  if (BODY.prevHipY !== null && (hy - BODY.prevHipY) / dt < -2.3 * BODY.sw && now - BODY.ultPulo > 900){
+    BODY.ultPulo = now;
+    for (const g of FANT) estoura(g, 1.6, true);
+    arpejo([62, 69, 74, 78, 81], .45, .5, 70);
+  }
+  BODY.prevHipY = hy;
+  // perto demais da câmera (antes de terminar a fase 1): volta para as mãos
+  if (sw > W * .42 && !completo) BODY.pertoT += dt; else BODY.pertoT = 0;
+  if (BODY.pertoT > 1.8 && fase === 2){ BODY.pertoT = 0; setFase(1, true); }
+}
+function alvosDanca(t, now){
+  if (fase !== 2) return;
+  const m = Math.min(W, H);
+  if (modo === "camera" && BODY.ok && now - BODY.visto < 700){
+    const P = BODY.P, sw = BODY.sw;
+    const bracosAlto = P[15].y < P[0].y && P[16].y < P[0].y && P[15].v > .4 && P[16].v > .4;
+    FANT.forEach((g, i) => {
+      let ax, ay;
+      if (bracosAlto){ const a = t * 1.7 + i * TAU / FANT.length; ax = BODY.head.x + Math.cos(a) * sw * 1.3; ay = BODY.head.y - sw * .8 + Math.sin(a) * sw * .55; }
+      else {
+        let p = P[ANC[i]];
+        if (p.v < .35 && i === 3){ const k = P[i === 3 ? 26 : 25]; p = k.v > .35 ? { x: k.x, y: k.y + sw * .5 } : { x: P[i === 3 ? 24 : 23].x, y: P[23].y + sw * 1.3 }; }
+        ax = p.x; ay = p.y; if (i === 2) ay -= sw * 1.05;
+        if (g.e.id === "medo"){ ax = (P[23].x + P[24].x) / 2 + Math.sin(t * .7) * sw * 1.25; ay = (P[23].y + P[24].y) / 2 - sw * .2; }
+        const a = t * 1.3 + i * 1.7; ax += Math.cos(a) * sw * .28; ay += Math.sin(a) * sw * .2;
+      }
+      g.dx = ax; g.dy = ay; g.sAlvo = clamp(sw * .5 / BASE(), .3, 1.05);
+    });
+  } else if (modo === "mouse"){
+    const r = MOUSE.rastro, sp = Math.hypot(MOUSE.vx, MOUSE.vy) / m;
+    DANCA.energia = lerp(DANCA.energia, clamp(sp / 2.5), .05);
+    if (sp > 1.6 && now - (MOUSE.ultNota || 0) > 240){ MOUSE.ultNota = now; sino(nota(Math.round(clamp(1 - MOUSE.y / H) * 10), 62), .35, MOUSE.x / W, 2.2); }
+    FANT.forEach((g, i) => {
+      const p = r[Math.max(0, r.length - 1 - (i + 1) * 16)] || { x: W / 2, y: H / 2 }, a = t * 1.2 + i * 1.3;
+      g.dx = p.x + Math.cos(a) * m * .03; g.dy = p.y + Math.sin(a) * m * .03; g.sAlvo = .6;
+    });
+  } else {
+    FANT.forEach((g, i) => { const a = t * .35 + i * TAU / FANT.length; g.dx = W / 2 + Math.cos(a) * m * .3; g.dy = H * .48 + Math.sin(a) * m * .2; g.sAlvo = .6; });
+  }
+}
+
+/* ═════════════ desenho de mãos, corpo e coração ═════════════ */
+function ponto(x, y, r, a, quente){ ctx.globalAlpha = a; ctx.drawImage(quente ? DOTW : DOT, x - r, y - r, r * 2, r * 2); }
+function linhaPontos(A, B, passo, r, a){
+  const n = Math.max(2, Math.ceil(Math.hypot(B.x - A.x, B.y - A.y) / passo));
+  for (let i = 0; i <= n; i++){ const u = i / n; ponto(A.x + (B.x - A.x) * u, A.y + (B.y - A.y) * u, r, a); }
+}
+function desenhaMaos(now){
+  if (modo === "camera" && fase === 1){
+    for (const m of [MAOS.L, MAOS.R]){
+      if (!m.on || now - m.visto > 250 || !m.lm) continue;
+      for (const [a, b] of OSSOS) linhaPontos(m.lm[a], m.lm[b], 7, 2.2, .22);
+      for (const i of PONTAS) ponto(m.lm[i].x, m.lm[i].y, 6, .7);
+      anelPinca(m);
+    }
+  }
+  if (modo === "mouse" && MOUSE.on){
+    if (fase === 1) anelPinca(MOUSE);
+    ponto(MOUSE.x, MOUSE.y, 5, .9);
+  }
+  ctx.globalAlpha = 1;
+}
+function anelPinca(m){
+  const r = m.pin ? 7 : m === MOUSE ? 16 : clamp((m.ab - .34) / .6) * 26 + 7, n = 14;
+  for (let i = 0; i < n; i++){ const a = i / n * TAU; ponto(m.px + Math.cos(a) * r, m.py + Math.sin(a) * r * .9, m.pin ? 3.4 : 2.4, m.pin ? .9 : .4, m.pin); }
+}
+function desenhaCorpo(now, t){
+  if (fase !== 2 || modo !== "camera" || !BODY.ok || now - BODY.visto > 700) return;
+  const P = BODY.P, sw = BODY.sw, pb = pulsoBatida(), ok = i => P[i].v > .35;
+  // o corpo forte: uma sombra de luz grossa por baixo (tronco, membros e cabeça), e pontos grandes por cima
+  const gross = Math.max(10, sw * .24), rp = Math.max(3.2, sw * .055), passo = Math.max(7, rp * 1.7);
+  ctx.save(); ctx.lineCap = ctx.lineJoin = "round";
+  ctx.shadowColor = "rgba(220,228,255,.55)"; ctx.shadowBlur = gross * .9;
+  ctx.strokeStyle = "rgba(205,212,235," + (.16 + pb * .08) + ")"; ctx.fillStyle = ctx.strokeStyle;
+  if ([11, 12, 23, 24].every(ok)){ ctx.beginPath(); ctx.moveTo(P[11].x, P[11].y); ctx.lineTo(P[12].x, P[12].y); ctx.lineTo(P[24].x, P[24].y); ctx.lineTo(P[23].x, P[23].y); ctx.closePath(); ctx.fill(); }
+  ctx.lineWidth = gross;
+  for (const [a, b] of OSSOS_CORPO) if (ok(a) && ok(b)){ ctx.beginPath(); ctx.moveTo(P[a].x, P[a].y); ctx.lineTo(P[b].x, P[b].y); ctx.stroke(); }
+  if (ok(11) && ok(12)){ const nx = (P[11].x + P[12].x) / 2, ny = (P[11].y + P[12].y) / 2; ctx.lineWidth = gross * .8; ctx.beginPath(); ctx.moveTo(nx, ny); ctx.lineTo(P[0].x, P[0].y + sw * .25); ctx.stroke(); }
+  ctx.beginPath(); ctx.ellipse(P[0].x, P[0].y - sw * .08, sw * .36, sw * .42, 0, 0, TAU); ctx.fill();
+  ctx.restore();
+  for (const [a, b] of OSSOS_CORPO) if (ok(a) && ok(b)) linhaPontos(P[a], P[b], passo, rp, .55 + pb * .2);
+  for (const i of [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) if (ok(i)) ponto(P[i].x, P[i].y, rp * 1.9, .85);
+  const n = 26, r = sw * .4;
+  for (let i = 0; i < n; i++){ const a = i / n * TAU; ponto(P[0].x + Math.cos(a) * r, P[0].y - sw * .08 + Math.sin(a) * r * 1.12, rp, .6 + pb * .2); }
+  ctx.globalAlpha = 1;
+}
+function desenhaCoracao(t){
+  if (fase !== 1 || !jogando || completo) return;
+  const c = CORACAO, n = 34, pul = .5 + .5 * Math.sin(t * 1.6);
+  const algum = FANT.some(g => g.held && !g.hugged);
+  const a0 = .14 + .1 * pul + (algum ? .25 : 0) + c.brilho * .4;
+  const g = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, c.r * 1.4);
+  g.addColorStop(0, "rgba(255,210,170," + (.06 + .1 * c.brilho + .04 * pul) + ")"); g.addColorStop(1, "rgba(255,210,170,0)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c.x, c.y, c.r * 1.4, 0, TAU); ctx.fill();
+  for (let i = 0; i < n; i++){ const a = i / n * TAU + t * .15; ponto(c.x + Math.cos(a) * c.r, c.y + Math.sin(a) * c.r * .62, 2.6, a0, true); }
+  ctx.globalAlpha = .4 + .3 * c.brilho; ctx.fillStyle = "#ffd8b0"; ctx.font = "10px ui-monospace, Menlo, monospace"; ctx.textAlign = "center";
+  ctx.fillText(algum ? "bring it here and hold" : "hug here", c.x, c.y + c.r * .62 + 20);
+  ctx.globalAlpha = 1;
+}
+function rotulos(){
+  ctx.font = "10px ui-monospace, Menlo, monospace"; ctx.textAlign = "center";
+  if ("letterSpacing" in ctx) ctx.letterSpacing = "2px";
+  for (const g of FANT){
+    if (!g.vivo || g.apar < .3) continue;
+    const R = BASE() * g.s;
+    ctx.globalAlpha = (g.hugged ? .45 : .5) * g.apar;
+    ctx.fillStyle = g.calm > .5 ? "#ffd8b0" : "#b9b9c6";
+    const txt = g.hugged ? g.e.nome : g.e.nome.toUpperCase();
+    ctx.fillText(txt, g.cx, g.cy + R * .95 + 14);
+  }
+  if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+  ctx.globalAlpha = 1;
+}
+
+/* ═════════════ laço ═════════════ */
+let TEMPO = 0, ultimo = performance.now(), quadro = 0;
+function tick(now){
+  const dt = Math.min(.05, (now - ultimo) / 1000); ultimo = now; TEMPO += dt; quadro++;
+  const t = TEMPO;
+  passoMouse(now);
+  for (const m of [MAOS.L, MAOS.R]) if (m.on && now - m.visto > 350){ if (m.pin){ m.pin = false; largar(m); } if (now - m.visto > 600) m.on = false; }
+  montaForcas(now);
+  detectaAbraco(now);
+  alvosDanca(t, now);
+  passoFumaca(dt);
+  if (AC){
+    const alvo = Math.max(0, ...FANT.map(g => g.hugged ? 0 : g.hug));
+    warmG.gain.setTargetAtTime((fase === 2 ? .25 : alvo * .7 + nAbr * .04), AC.currentTime, .3);
+  }
+  // fundo
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.globalCompositeOperation = "source-over"; ctx.fillStyle = "#040406"; ctx.fillRect(0, 0, W, H);
+  const chao = ctx.createLinearGradient(0, H * .55, 0, H);
+  chao.addColorStop(0, "rgba(120,124,142,0)"); chao.addColorStop(1, "rgba(120,124,142,.1)");
+  ctx.fillStyle = chao; ctx.fillRect(0, H * .55, W, H * .45);
+  desenhaFumaca(t, false);
+  desenhaPoeira(t);
+  // fantasmas numa camada própria (para recortar os rostos e dar brilho)
+  L.setTransform(DPR, 0, 0, DPR, 0, 0); L.clearRect(0, 0, W, H);
+  for (const g of FANT) passoFantasma(g, dt, t, now);
+  const ordem = FANT.filter(g => g.vivo).sort((a, b) => a.s - b.s);
+  for (const g of ordem) desenhaFantasma(g, t);
+  passoFX(dt);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (BLOOM){
+    G.clearRect(0, 0, glow.width, glow.height); G.drawImage(lay, 0, 0, glow.width, glow.height);
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = .8; ctx.filter = "blur(" + (5 * DPR) + "px)"; ctx.drawImage(glow, 0, 0, cv.width, cv.height);
+    ctx.globalAlpha = .45; ctx.filter = "blur(" + (22 * DPR) + "px)"; ctx.drawImage(glow, 0, 0, cv.width, cv.height);
+    ctx.filter = "none"; ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+  }
+  ctx.drawImage(lay, 0, 0);
+  ctx.restore();
+  for (const g of ordem) rosto(g, t, ctx);   // o brilho não fecha os olhos
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalAlpha = 1;
+  desenhaFumaca(t, true);
+  desenhaCoracao(t);
+  desenhaCorpo(now, t);
+  desenhaMaos(now);
+  rotulos();
+  ctx.fillStyle = VIN; ctx.fillRect(0, 0, W, H);
+  if (quadro % 6 === 0){ $("hAbr").textContent = nAbr + "/" + FANT.length; $("hToq").textContent = stats.toques; }
+  requestAnimationFrame(tick);
+}
+
+/* ═════════════ fases ═════════════ */
+const ESTADO = () => modo === "camera" ? (fase === 1 ? "camera · hands" : "camera · full body") : modo === "mouse" ? "mouse" : "idle";
+function estado(txt){ $("state").textContent = "● " + (txt || ESTADO()); }
+let toastT = 0;
+function aviso(txt, ms = 2600){ const el = $("toast"); el.innerHTML = txt; el.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("on"), ms); }
+async function setFase(n, auto){
+  if (fase === n) return;
+  fase = n;
+  $("bF1").classList.toggle("on", n === 1); $("bF2").classList.toggle("on", n === 2); $("bF2").classList.remove("chama");
+  $("hFase").textContent = n === 1 ? "hug" : "dance";
+  $("hint").textContent = n === 1 ? "sweep your hand · pinch to hold · hug with both hands or bring it to your chest"
+    : (modo === "camera" ? "dance · fast hands play notes · raise both arms · jump" : "dance with the cursor · the ghosts follow you");
+  for (const m of GRAB) if (m.held){ m.held.held = null; m.held = null; }
+  if (n === 2){
+    for (const g of FANT) if (!g.vivo) nasce(g);
+    aviso(auto ? "the camera sees you from afar<br>time to dance" : "phase 2 · dance", 2800);
+    if (modo === "camera"){ modelo = "pose"; estado("loading body tracking…"); try { await preparaCorpo(); estado(); } catch(e){ estado("body tracking did not load"); } }
+  } else {
+    for (const g of FANT) if (g.hugged) g.sAlvo = .5; else g.sAlvo = 1;
+    aviso(auto ? "you came closer<br>back to the hugs" : "phase 1 · hug", 2400);
+    if (modo === "camera"){ modelo = "hands"; estado(); }
+  }
+  if (AC){ droneG.gain.setTargetAtTime(n === 2 ? .07 : .22, AC.currentTime, 1.5); }
+  longeT = semMaoT = 0;
+  if (modo !== "camera") estado();
+}
+function comeca(){
+  if (jogando) return;
+  jogando = true;
+  FANT.forEach((g, i) => { g.aparece = TEMPO + .8 + i * 1.5; });
+}
+
+/* ═════════════ câmera e MediaPipe (tasks-vision: mãos e corpo no mesmo motor) ═════════════ */
+const TV = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+let VIS = null, FSET = null, HL = null, PL = null, camOn = false, modelo = "hands", ultVT = -1;
+async function base(){
+  if (!VIS){ VIS = await import(TV + "/vision_bundle.mjs"); FSET = await VIS.FilesetResolver.forVisionTasks(TV + "/wasm"); }
+}
+async function cria(Cls, path, extra){
+  const op = d => Object.assign({ baseOptions: { modelAssetPath: path, delegate: d }, runningMode: "VIDEO" }, extra);
+  try { return await Cls.createFromOptions(FSET, op("GPU")); } catch(e){ return await Cls.createFromOptions(FSET, op("CPU")); }
+}
+async function preparaMaos(){ await base(); if (!HL) HL = await cria(VIS.HandLandmarker, "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task", { numHands: 2, minHandDetectionConfidence: .5, minTrackingConfidence: .45 }); }
+async function preparaCorpo(){ await base(); if (!PL) PL = await cria(VIS.PoseLandmarker, "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", { numPoses: 1, minPoseDetectionConfidence: .5, minTrackingConfidence: .5 }); }
+function laco(){
+  if (!camOn) return;
+  if (video.readyState >= 2 && video.currentTime !== ultVT){
+    ultVT = video.currentTime;
+    const ts = performance.now();
+    try {
+      if (modelo === "pose" && PL) onPose(PL.detectForVideo(video, ts));
+      else if (modelo === "hands" && HL) onHands(HL.detectForVideo(video, ts));
+    } catch(e){}
+  }
+  requestAnimationFrame(laco);
+}
+async function ligaCamera(){
+  initAudio();
+  estado("opening the camera…");
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 960 }, height: { ideal: 540 }, facingMode: "user" }, audio: false });
+    video.srcObject = stream; await video.play();
+    $("intro").style.display = "none";
+    estado("loading tracking…");
+    modo = "camera";
+    try { if (fase === 2) await preparaCorpo(); else await preparaMaos(); }
+    catch(e){ throw new Error("mediapipe"); }
+    modelo = fase === 2 ? "pose" : "hands";
+    camOn = true; estado(); $("bCam").classList.add("on"); $("bCam").textContent = "camera";
+    comeca(); laco();
+    if (fase === 1) preparaCorpo().catch(() => {});   // já deixa o corpo pronto para a fase 2
+  } catch(err){
+    const e = $("err"); e.style.display = "block";
+    e.textContent = err && err.message === "mediapipe"
+      ? "Tracking did not load (no internet?). You can still play with the mouse."
+      : "The camera did not open (" + (err && err.name || "error") + "). Inside Claude the camera is blocked: download the file and open it in Chrome, or publish it on GitHub Pages. Meanwhile, you can play with the mouse.";
+    $("intro").style.display = "flex";
+    camOn = false; modo = "parado"; estado();
+  }
+}
+function usaMouse(fecha){
+  initAudio();
+  camOn = false; modo = "mouse"; estado(); $("bCam").classList.remove("on"); $("bCam").textContent = "use camera";
+  if (fecha !== false) $("intro").style.display = "none";
+  comeca();
+  if (fase === 2) $("hint").textContent = "dance with the cursor · the ghosts follow you";
+}
+$("bStart").onclick = ligaCamera;
+$("bMouse").onclick = () => usaMouse(true);
+$("bCam").onclick = () => { if (modo === "camera") usaMouse(true); else ligaCamera(); };
+$("bF1").onclick = () => setFase(1, false);
+$("bF2").onclick = () => { if (!jogando) comeca(); setFase(2, false); };
+$("bSom").onclick = () => {
+  somOn = !somOn; $("bSom").classList.toggle("on", somOn); $("bSom").textContent = somOn ? "sound on" : "sound off";
+  if (AC) out.gain.setTargetAtTime(somOn ? .9 : 0, AC.currentTime, .1);
+};
+addEventListener("resize", resize);
+resize();
+requestAnimationFrame(tick);
+window.__ghosts = { onPose, set modo(v){ modo = v; }, FANT, MAOS, MOUSE, setFase, abraca, get fase(){ return fase; }, stats };
+})();
+</script>
+</body>
+</html>

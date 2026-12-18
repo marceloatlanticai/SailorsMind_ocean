@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Something on the Horizon · Sailor’s Mind</title>
+<meta name="claude:search" content="A small relaxing web toy drawn in letters and dots: from the deck of a ship at dusk, a gigantic octopus-headed sea creature rises on the horizon and plays slow, deep tuba notes. Hold the mouse or space bar to sound the ship's foghorn and it answers in harmony, turning the sky warmer. A friendly cosmic sea monster concert, ASCII art.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@600&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE a strange, gentle concert at dusk
+   IDEA the deck of a ship facing a giant who plays tuba on the horizon
+   PICTURE the whole screen: sky in letters, sea in dots, the creature rising
+   COLOUR dusk indigo to coral sky, Atlantic blue sea, brass gold
+   TYPE IBM Plex Mono for the scene, Space Grotesk for words
+   LAYOUT full-bleed canvas, one quiet line of text, one start card */
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;font:16px/1.5 "Space Grotesk",Helvetica,Arial,sans-serif;-webkit-user-select:none;user-select:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
+#top{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;padding:16px 18px;pointer-events:none}
+#top a,#top button{pointer-events:auto;font:500 13px "Space Grotesk",Helvetica,Arial,sans-serif;color:rgba(255,255,255,.75);background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:9px 14px;text-decoration:none;cursor:pointer;min-height:38px}
+#top a:hover,#top button:hover{color:#fff;border-color:#fff}
+#line{position:fixed;left:0;right:0;bottom:calc(5vh + env(safe-area-inset-bottom,0px));text-align:center;font-size:15px;color:rgba(255,255,255,.82);text-shadow:0 1px 10px #000;transition:opacity 1.2s;padding:0 20px;pointer-events:none}
+#start{position:fixed;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.55);padding:20px;transition:opacity .9s}
+#start.out{opacity:0;pointer-events:none}
+.card{max-width:520px;text-align:left}
+.card small{display:block;font-size:13px;color:rgba(255,255,255,.65);margin-bottom:10px}
+.card h1{margin:0 0 14px;font-size:clamp(36px,6vw,56px);line-height:1;letter-spacing:-.03em;font-weight:700;text-wrap:balance}
+.card p{margin:0 0 10px;font-size:16px;color:rgba(255,255,255,.85)}
+.card button{margin-top:14px;font:700 16px "Space Grotesk",Helvetica,Arial,sans-serif;background:#0000FF;color:#fff;border:0;border-radius:10.5px;min-height:48px;padding:0 24px;cursor:pointer}
+.card button:focus-visible,#top button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+</style>
+<canvas id="cv" aria-label="From the deck of a ship, a giant sea creature plays tuba on the horizon. Hold to sound the horn."></canvas>
+<div id="top"><a href="../../index.html">‹ Sailor’s Mind</a><button id="mute" type="button">Sound on</button></div>
+<div id="line"></div>
+<div id="start"><div class="card">
+ <small>Sailor’s Mind · an island you only find at sea</small>
+ <h1>Something on the horizon.</h1>
+ <p>Put your headphones on. Something very large lives out there, and it would like to play you a song.</p>
+ <p>Hold the mouse, a finger or the space bar to sound the ship’s horn. It might answer.</p>
+ <button id="go" type="button">Set sail</button>
+</div></div>
+<script>
+{
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),line=document.getElementById('line');
+const RAMP=' .,:;-~^!il1|+=<>/?7tjfrxvczsnuo2345aeS69ZXYJCLQ0OUmwpqdbkhAKHNDGR#%&MW8B@';
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const hash=(x,y)=>{let h=(x*374761393+y*668265263)|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967295;};
+const sc=document.createElement('canvas'),sx=sc.getContext('2d',{willReadFrequently:true});
+let W=0,H=0,DP=1,cols=0,rows=0,cw=0,ch=0;
+function resize(){W=innerWidth;H=innerHeight;DP=Math.min(2,devicePixelRatio||1);cv.width=W*DP;cv.height=H*DP;cols=Math.max(90,Math.round(W/(W<700?5:6.2)));cw=W/cols;ch=cw*1.6;rows=Math.ceil(H/ch);sc.width=cols*4;sc.height=rows*4*1.6;}
+addEventListener('resize',resize);resize();
+
+/* ---------- state ---------- */
+let T=0,last=0,started=false,rise=0,warmth=0,horn=false,hornT=0,bow=0,bowDone=false,blink=0,look=0;
+const waves=[],notesFx=[];
+let playing=null; // current kraken note {f,t0,dur}
+const say=(s)=>{line.style.opacity=0;setTimeout(()=>{line.textContent=s;line.style.opacity=1;},500);};
+
+/* ---------- audio ---------- */
+let A=null,master=null,verb=null,muted=false,hornNodes=null;
+function audio(){
+ if(A)return;A=new (window.AudioContext||window.webkitAudioContext)();master=A.createGain();master.gain.value=.7;
+ const comp=A.createDynamicsCompressor();master.connect(comp);comp.connect(A.destination);
+ verb=A.createConvolver();const len=A.sampleRate*3.2,buf=A.createBuffer(2,len,A.sampleRate);
+ for(let c=0;c<2;c++){const d=buf.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.6);}
+ verb.buffer=buf;const vg=A.createGain();vg.gain.value=.45;verb.connect(vg);vg.connect(master);
+ // the sea
+ const nb=A.createBuffer(1,A.sampleRate*4,A.sampleRate),nd=nb.getChannelData(0);let b=0;for(let i=0;i<nd.length;i++){b=(b+.02*(Math.random()*2-1))/1.02;nd[i]=b*3;}
+ const sea=A.createBufferSource();sea.buffer=nb;sea.loop=true;const lp=A.createBiquadFilter();lp.type='lowpass';lp.frequency.value=500;const sg=A.createGain();sg.gain.value=.25;
+ const lfo=A.createOscillator();lfo.frequency.value=.12;const lg=A.createGain();lg.gain.value=.12;lfo.connect(lg);lg.connect(sg.gain);lfo.start();
+ sea.connect(lp);lp.connect(sg);sg.connect(master);sea.start();
+}
+function tuba(f,dur,vel=1,when=0,glide=0){
+ if(!A)return;const t=when>A.currentTime?when:A.currentTime,g=A.createGain(),fl=A.createBiquadFilter();fl.type='lowpass';fl.Q.value=2.2;
+ fl.frequency.setValueAtTime(180,t);fl.frequency.linearRampToValueAtTime(900*vel,t+.18);fl.frequency.exponentialRampToValueAtTime(420,t+dur);
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.42*vel,t+.14);g.gain.setTargetAtTime(.3*vel,t+.2,.4);g.gain.setTargetAtTime(0,t+dur-.25,.12);
+ const o1=A.createOscillator(),o2=A.createOscillator(),vib=A.createOscillator(),vg=A.createGain();
+ o1.type='sawtooth';o2.type='square';o1.frequency.setValueAtTime(f,t);o2.frequency.setValueAtTime(f*1.003,t);if(glide){o1.frequency.exponentialRampToValueAtTime(glide,t+dur*.8);o2.frequency.exponentialRampToValueAtTime(glide*1.003,t+dur*.8);}
+ vib.frequency.value=4.6;vg.gain.setValueAtTime(0,t);vg.gain.linearRampToValueAtTime(f*.012,t+.8);vib.connect(vg);vg.connect(o1.frequency);vg.connect(o2.frequency);
+ const o2g=A.createGain();o2g.gain.value=.35;o1.connect(fl);o2.connect(o2g);o2g.connect(fl);fl.connect(g);g.connect(master);g.connect(verb);
+ [o1,o2,vib].forEach(o=>{o.start(t);o.stop(t+dur+.6);});
+}
+// ship horn: a deep, brassy two-tone blast with a little growl, tuned to the polka (F and C)
+function hornOn(){
+ if(!A||hornNodes)return;const t=A.currentTime,g=A.createGain(),ws=A.createWaveShaper(),pk1=A.createBiquadFilter(),pk2=A.createBiquadFilter(),lp=A.createBiquadFilter();
+ const curve=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/512-1;curve[i]=Math.tanh(x*3.2)/Math.tanh(3.2);}ws.curve=curve;
+ pk1.type='peaking';pk1.frequency.value=380;pk1.Q.value=1.2;pk1.gain.value=9;pk2.type='peaking';pk2.frequency.value=950;pk2.Q.value=1.6;pk2.gain.value=6;lp.type='lowpass';lp.frequency.value=2200;
+ const pre=A.createGain();pre.gain.value=.55;
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.32,t+.18);g.gain.setTargetAtTime(.27,t+.3,.5);
+ const os=[[87.31,'sawtooth',1],[87.8,'sawtooth',.8],[130.81,'sawtooth',.6],[43.65,'square',.35]].map(([f,type,v])=>{const o=A.createOscillator(),og=A.createGain();o.type=type;
+  o.frequency.setValueAtTime(f*.86,t);o.frequency.exponentialRampToValueAtTime(f,t+.28);og.gain.value=v;o.connect(og);og.connect(pre);o.start(t);o._f=f;return o;});
+ pre.connect(ws);ws.connect(pk1);pk1.connect(pk2);pk2.connect(lp);lp.connect(g);g.connect(master);g.connect(verb);hornNodes={g,os};
+}
+function hornOff(){if(!hornNodes)return;const t=A.currentTime,{g,os}=hornNodes;g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t);g.gain.linearRampToValueAtTime(0,t+.7);
+ os.forEach(o=>{o.frequency.cancelScheduledValues(t);o.frequency.setValueAtTime(o.frequency.value,t);o.frequency.exponentialRampToValueAtTime(o._f*.92,t+.7);o.stop(t+.8);});hornNodes=null;}
+
+/* ---------- the song ---------- */
+// part 1: drama while it rises. part 2: an oom-pah polka.
+let polkaT0=1e9,mode='idle',nextBeat=0,beatI=0,lickNext=false,evq=[];
+const BEAT=60/116;
+const vis=(when,f,dur,kind)=>evq.push({at:T+(when-(A?A.currentTime:0)),f,dur,kind});
+function drone(dur){if(!A)return;const t=A.currentTime,g=A.createGain(),fl=A.createBiquadFilter();fl.type='lowpass';fl.frequency.setValueAtTime(90,t);fl.frequency.exponentialRampToValueAtTime(520,t+dur);
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.2,t+dur*.85);g.gain.linearRampToValueAtTime(0,t+dur+.4);
+ const trem=A.createOscillator(),tg=A.createGain();trem.frequency.value=5.5;tg.gain.value=.05;trem.connect(tg);tg.connect(g.gain);trem.start(t);trem.stop(t+dur+.5);
+ [36.71,36.9,55,73.42].forEach(f=>{const o=A.createOscillator();o.type='sawtooth';o.frequency.value=f;o.connect(fl);o.start(t);o.stop(t+dur+.5);});fl.connect(g);g.connect(master);g.connect(verb);}
+function boom(when){if(!A)return;const n=A.createBufferSource(),len=A.sampleRate*.8,b=A.createBuffer(1,len,A.sampleRate),d=b.getChannelData(0);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,4);
+ n.buffer=b;const f=A.createBiquadFilter();f.type='lowpass';f.frequency.value=160;const g=A.createGain();g.gain.value=.9;n.connect(f);f.connect(g);g.connect(master);g.connect(verb);n.start(when);}
+function startDrama(){mode='drama';if(!A)return;const t=A.currentTime;drone(11.5);
+ [[73.42,3.6,.5],[58.27,3.4,4.2],[55,4,7.8]].forEach(([f,d,o])=>{tuba(f,d,.75,t+o);vis(t+o,f,d,'wave');});}
+function startReveal(){mode='reveal';if(!A){mode='polka';return;}const t=A.currentTime+.15;
+ [[73.42,.42,0],[73.42,.38,.55],[69.3,2.4,1.1]].forEach(([f,d,o])=>{tuba(f,d,1.25,t+o);boom(t+o);vis(t+o,f,d,'wave');});
+ tuba(73.42,.5,.9,t+4,155);vis(t+4,155,.5,'note');
+ nextBeat=t+4.9;beatI=0;polkaT0=T+4.75;setTimeout(()=>{mode='polka';},4700);}
+// F major polka: [oom root, oom fifth] per bar
+const BARS=[[87.31,65.41],[65.41,98],[87.31,65.41],[65.41,98],[58.27,87.31],[87.31,65.41],[65.41,98],[87.31,65.41]];
+const F3=174.61,G3=196,A3=220,Bb3=233.08,C4=261.63,D4=293.66,E3=164.81;
+const LICKS=[[[F3,.5],[G3,.5],[A3,.5],[Bb3,.5],[C4,1],[A3,1]],[[C4,.5],[Bb3,.5],[A3,.5],[G3,.5],[F3,1],[0,1]],[[A3,.5],[A3,.5],[C4,1],[Bb3,.5],[G3,.5],[F3,1]],[[F3,.25],[A3,.25],[C4,.5],[D4,1],[C4,.5],[A3,.5],[F3,1]]];
+let melody=[];
+function polkaStep(){
+ while(A&&nextBeat<A.currentTime+.2){
+  const bar=Math.floor(beatI/4)%BARS.length,b=beatI%4,[r,fv]=BARS[bar],t=nextBeat;
+  if(b===0||b===2){const f=b===0?r:fv;tuba(f,BEAT*.55,1.05,t);vis(t,f,BEAT*.55,b===0?'wave':'beat');}
+  else{tuba(BARS[bar][0]*2,BEAT*.22,.55,t);}
+  if(b===0&&!melody.length&&(lickNext||(Math.floor(beatI/32)%2===1&&bar%2===0))){lickNext=false;let at=t;melody=LICKS[Math.floor(Math.random()*LICKS.length)].map(([f,d])=>{const e={f,d,at};at+=d*BEAT;return e;});}
+  for(let i=melody.length-1;i>=0;i--){const m=melody[i];if(m.at<A.currentTime+.2){if(m.f){tuba(m.f,m.d*BEAT*.8,.8,m.at);vis(m.at,m.f,m.d*BEAT,'note');}melody.splice(i,1);}}
+  nextBeat+=BEAT;beatI++;}
+}
+function schedule(now){
+ if(mode==='polka')polkaStep();
+ for(let i=evq.length-1;i>=0;i--){const e=evq[i];if(now>=e.at){playing={f:e.f,t0:now,dur:e.dur};if(e.kind==='wave')waves.push({t0:now,amp:.8});if(e.kind==='beat')waves.push({t0:now,amp:.35});if(e.kind==='note')notesFx.push({t0:now,dur:e.dur+.4,f:e.f});evq.splice(i,1);}}
+ if(playing&&now>playing.t0+playing.dur+.3)playing=null;
+}
+
+/* ---------- scene ---------- */
+function lerp(a,b,k){return a+(b-a)*k;}
+function mix(c1,c2,k){return [lerp(c1[0],c2[0],k),lerp(c1[1],c2[1],k),lerp(c1[2],c2[2],k)];}
+const rgb=c=>`rgb(${c[0]|0},${c[1]|0},${c[2]|0})`;
+function drawScene(t){
+ const w=sc.width,h=sc.height,hz=h*.56,k=Math.min(1,warmth);
+ sx.setTransform(1,0,0,1,0,0);
+ // sky
+ const g=sx.createLinearGradient(0,0,0,hz);g.addColorStop(0,rgb(mix([18,20,60],[50,30,90],k)));g.addColorStop(.55,rgb(mix([70,50,120],[170,70,120],k)));g.addColorStop(1,rgb(mix([240,140,100],[255,190,110],k)));
+ sx.fillStyle=g;sx.fillRect(0,0,w,hz+1);
+ // sun low on the left
+ sx.fillStyle=rgb(mix([255,180,120],[255,220,150],k));sx.beginPath();sx.arc(w*.2,hz-h*.01,h*.07,Math.PI,0);sx.fill();
+ // stars
+ sx.fillStyle='rgba(255,255,255,.9)';for(let i=0;i<40;i++){const x=hash(i,1)*w,y=hash(i,2)*hz*.45;if(Math.sin(t*1.3+i*7)>.2)sx.fillRect(x,y,2,2);}
+ // creature behind horizon
+ creature(t,w,h,hz);
+ // sea
+ const sg=sx.createLinearGradient(0,hz,0,h);sg.addColorStop(0,'rgb(60,90,170)');sg.addColorStop(1,'rgb(8,30,90)');sx.fillStyle=sg;sx.fillRect(0,hz,w,h-hz);
+ // sun reflection and wave lines
+ for(let y=hz+2;y<h;y+=3){const d=(y-hz)/(h-hz);let amp=0;for(const wv of waves){const p=(t-wv.t0)/5;if(p<0||p>1.2)continue;const yy=p*p;amp+=Math.max(0,1-Math.abs(d-yy)*7)*wv.amp*(1.2-p);}
+  const sw=w*.06*(1+d*3),sxx=w*.2+Math.sin(y*.3+t*2)*w*.01;sx.fillStyle=`rgba(255,200,130,${.55*(1-d)})`;sx.fillRect(sxx-sw/2,y,sw,1.4);
+  if(amp>.05){sx.fillStyle=`rgba(255,${210+40*k|0},170,${Math.min(.8,amp*.7)})`;sx.fillRect(0,y+Math.sin(y)*1,w,1.6);}}
+ // the deck
+ deck(t,w,h);
+}
+let bellScene={x:0,y:0};
+function tubeG(x0,x1,dark,light){const g=sx.createLinearGradient(x0,0,x1,0);g.addColorStop(0,dark);g.addColorStop(.35,light);g.addColorStop(.55,'#fff6c8');g.addColorStop(.75,light);g.addColorStop(1,dark);return g;}
+function creature(t,w,h,hz){
+ const s=h*.44,cx=w*.52,bowK=bow>0?Math.sin(Math.min(1,bow)*Math.PI):0,base=hz+s*(1-ease(rise))*1.05+bowK*s*.1;
+ const sway=Math.sin(t*.45)*s*.012,playK=playing?1:0,wk=warmth;
+ sx.save();sx.beginPath();sx.rect(0,0,w,hz+1);sx.clip();
+ const skin=rgb(mix([44,70,64],[62,88,74],wk)),mid=rgb(mix([30,50,46],[44,62,52],wk)),dark=rgb(mix([12,22,22],[20,30,26],wk)),wing=rgb(mix([30,22,44],[44,30,54],wk)),rim='rgba(255,170,120,.9)';
+ const X=cx+sway,hy=base-s*.78;
+ const dancing=mode==='polka'&&t>polkaT0,ph=dancing?(t-polkaT0)/BEAT:0,dk=dancing?Math.min(1,(t-polkaT0)/2):0;
+ // tentacles rising from the sea on both sides, dancing to the beat
+ for(let i=0;i<12;i++){const sd=i<6?-1:1,j=i%6,bx=cx+sd*s*(.5+j*.17),ht=s*(.62-j*.06+.06*Math.sin(i*2.3))*ease(rise),wd=s*(.11-j*.009);
+  const swing=dk*Math.sin(ph*Math.PI+j*.6+(sd>0?Math.PI:0))*.55+Math.sin(t*.7+i)*.18;
+  let px=bx,py=hz+6;const pts=[[px,py]];
+  for(let k=1;k<=16;k++){const f=k/16,a=-Math.PI/2+sd*(.15+f*.25)+swing*f*f*1.6+Math.sin(t*1.1+i*1.7+f*5)*.12*f;px+=Math.cos(a)*ht/16;py+=Math.sin(a)*ht/16;pts.push([px,py]);}
+  for(const [col,mul] of [[i%2?'rgb(22,36,34)':'rgb(30,48,44)',1],['rgb(70,110,96)',.35]]){sx.strokeStyle=col;sx.lineCap='round';
+   for(let k=1;k<pts.length;k++){const f=k/pts.length;sx.lineWidth=Math.max(1,wd*mul*(1-f*.8));sx.beginPath();sx.moveTo(pts[k-1][0]+(mul<1?sd*-wd*.25:0),pts[k-1][1]);sx.lineTo(pts[k][0]+(mul<1?sd*-wd*.25:0),pts[k][1]);sx.stroke();}}
+  // curled tip
+  const tp=pts[pts.length-1];sx.strokeStyle='rgb(30,48,44)';sx.lineWidth=Math.max(1,wd*.25);sx.beginPath();sx.arc(tp[0]+sd*wd*.35,tp[1],wd*.35,0,Math.PI*1.6);sx.stroke();}
+ // body groove: a little bob on every beat and a side to side sway every two
+ const bob=dk*Math.abs(Math.sin(ph*Math.PI))*s*.035,tilt=dk*Math.sin(ph*Math.PI/2)*.05;
+ sx.save();sx.translate(X,hz);sx.rotate(tilt);sx.translate(-X,-hz-bob);
+ // wings
+ const flap=Math.sin(t*.6)*.08;
+ for(const sd of[-1,1]){sx.fillStyle=wing;sx.beginPath();const ox=X+sd*s*.22,oy=base-s*.5;sx.moveTo(ox,oy);
+  const tipx=X+sd*s*(.78),tipy=base-s*(1.05+flap*sd);sx.lineTo(X+sd*s*.36,base-s*(1.0+flap));sx.lineTo(tipx,tipy);
+  for(let k=0;k<4;k++){const fx=lerp(tipx,ox+sd*s*.08,(k+1)/4),fy=lerp(tipy,oy,(k+1)/4)+s*.02;sx.quadraticCurveTo(lerp(tipx,ox,(k+.5)/4)+sd*s*.02,fy+s*.12,fx,fy+s*.02);}
+  sx.closePath();sx.fill();
+  sx.strokeStyle=dark;sx.lineWidth=s*.01;for(let k=0;k<4;k++){sx.beginPath();sx.moveTo(X+sd*s*.36,base-s*(1.0+flap));sx.lineTo(lerp(tipx,ox+sd*s*.08,(k+1)/4),lerp(tipy,oy,(k+1)/4)+s*.03);sx.stroke();}}
+ // shoulders and chest
+ sx.fillStyle=mid;sx.beginPath();sx.ellipse(X,base-s*.28,s*.36,s*.24,0,Math.PI,0);sx.lineTo(X+s*.4,hz+s*.2);sx.lineTo(X-s*.4,hz+s*.2);sx.fill();
+ sx.fillStyle=skin;sx.beginPath();sx.ellipse(X,base-s*.32,s*.22,s*.16,0,0,Math.PI*2);sx.fill();
+ // head: tall, ridged
+ sx.strokeStyle=rim;sx.lineWidth=s*.02;sx.beginPath();sx.ellipse(X,base-s*.28,s*.36,s*.24,0,Math.PI*1.05,Math.PI*1.6);sx.stroke();
+ sx.fillStyle=skin;sx.beginPath();sx.ellipse(X,hy,s*.17,s*.27,0,0,Math.PI*2);sx.fill();sx.strokeStyle=rim;sx.lineWidth=s*.018;sx.beginPath();sx.ellipse(X,hy,s*.17,s*.27,0,Math.PI*1.05,Math.PI*1.55);sx.stroke();
+ sx.strokeStyle=dark;sx.lineWidth=s*.012;for(let k=-2;k<=2;k++){sx.beginPath();sx.moveTo(X+k*s*.045,hy-s*.24);sx.quadraticCurveTo(X+k*s*.07,hy-s*.1,X+k*s*.06,hy+s*.02);sx.stroke();}
+ // tiny sailor hat
+ sx.fillStyle='#f2efe6';sx.fillRect(X-s*.07,hy-s*.3,s*.14,s*.035);sx.fillRect(X-s*.045,hy-s*.35,s*.09,s*.055);sx.fillStyle='#1b2a8a';sx.fillRect(X-s*.045,hy-s*.305,s*.09,s*.012);
+ // eyes
+ const ey=hy+s*.02,bl=blink>0?Math.max(.08,1-Math.sin(blink*Math.PI)):1,lx=look*s*.01;
+ for(const sd of[-1,1]){const ex=X+sd*s*.075;sx.fillStyle=dark;sx.beginPath();sx.ellipse(ex,ey,s*.05,s*.035,sd*.25,0,Math.PI*2);sx.fill();
+  sx.fillStyle=rgb(mix([255,200,70],[255,235,150],wk));sx.beginPath();sx.ellipse(ex,ey,s*.04,s*.026*bl,sd*.25,0,Math.PI*2);sx.fill();
+  sx.fillStyle='#120a10';sx.beginPath();sx.ellipse(ex+lx,ey,s*.008,s*.022*bl,0,0,Math.PI*2);sx.fill();}
+ // face tentacles, long and many
+ for(let i=0;i<9;i++){const u=(i-4)/4,fx=X+u*s*.12,len=s*(.34+.08*Math.cos(i*1.7)-.08*Math.abs(u));sx.lineCap='round';
+  for(const [col,wd] of [[dark,.032],[i%2?skin:mid,.022]]){sx.strokeStyle=col;sx.lineWidth=s*wd*(1-.35*Math.abs(u));sx.beginPath();sx.moveTo(fx,ey+s*.05);
+   for(let j=1;j<=12;j++){const f=j/12;sx.lineTo(fx+u*f*s*.05+Math.sin(t*1.3+i*.9+f*5+playK*f*2+ph*Math.PI*dk)*s*(.03+.02*dk)*f,ey+s*.05+f*len);}sx.stroke();}
+  // curl at the tip
+  }
+ // arms holding the tuba
+ const tx=X+s*.36,ty=base-s*.5,TH=s*.72,pulse=playing?1+.07*Math.sin((t-playing.t0)*16)*Math.max(0,1-(t-playing.t0)/.7)+.03:1;
+ sx.strokeStyle=mid;sx.lineWidth=s*.07;sx.lineCap='round';
+ sx.beginPath();sx.moveTo(X+s*.25,base-s*.4);sx.quadraticCurveTo(tx-s*.05,base-s*.5,tx-s*.02,ty+s*.02);sx.stroke();
+ sx.beginPath();sx.moveTo(X+s*.28,base-s*.2);sx.quadraticCurveTo(tx+s*.1,base-s*.12,tx+s*.12,ty+s*.15);sx.stroke();
+ // ---- tuba (upright, bell up) ----
+ const gold1=rgb(mix([150,100,20],[175,120,30],wk)),gold2=rgb(mix([230,175,45],[250,200,70],wk));
+ const tw=s*.085,bx=tx-s*.03,top=ty-TH*.38,bot=ty+TH*.34;
+ // main vertical tube widening to the bell
+ sx.fillStyle=tubeG(bx-tw,bx+tw*1.4,gold1,gold2);sx.beginPath();sx.moveTo(bx-tw*.6,bot);sx.lineTo(bx-tw*.75,top+TH*.12);sx.quadraticCurveTo(bx-tw*.9,top+TH*.02,bx-tw*1.9,top-TH*.02);
+ sx.lineTo(bx+tw*2.4,top-TH*.02);sx.quadraticCurveTo(bx+tw*1.2,top+TH*.02,bx+tw*.95,top+TH*.12);sx.lineTo(bx+tw*.7,bot);sx.closePath();sx.fill();
+ // bell rim (pulses with the note)
+ bellScene={x:bx+tw*.25,y:top-TH*.03};
+ sx.save();sx.translate(bx+tw*.25,top-TH*.02);sx.scale(pulse,pulse);sx.fillStyle=gold2;sx.beginPath();sx.ellipse(0,0,tw*2.2,tw*.42,0,0,Math.PI*2);sx.fill();
+ sx.fillStyle='#4a2c08';sx.beginPath();sx.ellipse(0,tw*.04,tw*1.85,tw*.3,0,0,Math.PI*2);sx.fill();sx.restore();
+ // bottom U bend
+ sx.strokeStyle=gold1;sx.lineWidth=tw*1.25;sx.beginPath();sx.moveTo(bx,bot-tw*.2);sx.quadraticCurveTo(bx+tw*.2,bot+tw*1.6,bx+tw*2.4,bot+tw*.6);sx.lineTo(bx+tw*3,bot-TH*.08);sx.stroke();
+ sx.strokeStyle=gold2;sx.lineWidth=tw*.5;sx.stroke();
+ // right side coils
+ const cxl=bx+tw*2.6,cyl=ty+TH*.02;
+ for(const [rx,ry,lw] of [[tw*1.5,TH*.3,tw*.55],[tw*1.0,TH*.2,tw*.45],[tw*.55,TH*.12,tw*.35]]){sx.strokeStyle=gold1;sx.lineWidth=lw;sx.beginPath();sx.ellipse(cxl,cyl,rx,ry,0,0,Math.PI*2);sx.stroke();sx.strokeStyle=gold2;sx.lineWidth=lw*.4;sx.stroke();}
+ // valves with pearl caps
+ for(let k=0;k<4;k++){const vx=cxl-tw*.15,vy=cyl-TH*.13+k*TH*.085;sx.fillStyle=gold1;sx.fillRect(vx-tw*.28,vy-tw*.25,tw*.56,tw*.5);sx.fillStyle='#f3ead2';sx.beginPath();sx.ellipse(vx+tw*.45,vy,tw*.3,tw*.2,0,0,Math.PI*2);sx.fill();}
+ // leadpipe to the mouth (under the tentacles)
+ sx.strokeStyle=gold2;sx.lineWidth=tw*.28;sx.beginPath();sx.moveTo(bx-tw*.6,top+TH*.28);sx.quadraticCurveTo(X+s*.12,top+TH*.24,X+s*.04,ey+s*.16);sx.stroke();
+ // seagull resting on the bell
+ sx.strokeStyle='#fff';sx.lineWidth=s*.008;const gx=bx+tw*1.6,gy=top-TH*.06;sx.beginPath();sx.moveTo(gx-s*.025,gy-s*.01);sx.quadraticCurveTo(gx-s*.01,gy-s*.035,gx,gy);sx.quadraticCurveTo(gx+s*.01,gy-s*.035,gx+s*.025,gy-s*.01);sx.stroke();
+ sx.restore();
+ sx.restore();
+ sx.strokeStyle='rgba(255,210,160,.35)';sx.lineWidth=2;sx.beginPath();sx.ellipse(X,hz+3,s*.45,4,0,0,Math.PI*2);sx.stroke();
+}
+function deck(t,w,h){
+ const roll=Math.sin(t*.7)*.012+(waves.length?waveRock(t):0),dy=h*.84+Math.sin(t*.9)*h*.006,tipY=dy-h*.07;
+ sx.save();sx.translate(w/2,h);sx.rotate(roll);sx.translate(-w/2,-h);
+ // hull sides
+ sx.fillStyle='#2b170a';sx.beginPath();sx.moveTo(-w*.05,h);sx.lineTo(w*.5,tipY);sx.lineTo(w*1.05,h);sx.closePath();sx.fill();
+ // deck planks
+ const L=[w*.03,h],R=[w*.97,h],P=[w*.5,tipY+h*.025];
+ sx.fillStyle='#b27a43';sx.beginPath();sx.moveTo(L[0],L[1]);sx.lineTo(P[0],P[1]);sx.lineTo(R[0],R[1]);sx.closePath();sx.fill();
+ sx.strokeStyle='#6e4421';sx.lineWidth=Math.max(1,h*.004);
+ for(let k=1;k<9;k++){const u=k/9;sx.beginPath();sx.moveTo(lerp(L[0],R[0],u),h);sx.lineTo(P[0]+(u-.5)*w*.02,P[1]);sx.stroke();}
+ for(let k=1;k<5;k++){const v=k/5,y=lerp(P[1],h,v*v);const xl=lerp(P[0],L[0],(y-P[1])/(h-P[1])),xr=lerp(P[0],R[0],(y-P[1])/(h-P[1]));sx.beginPath();sx.moveTo(xl,y);sx.lineTo(xr,y);sx.stroke();}
+ // gunwale rails
+ sx.strokeStyle='#4a2810';sx.lineWidth=h*.022;sx.lineCap='round';sx.beginPath();sx.moveTo(-w*.02,h*.97);sx.lineTo(w*.5,tipY);sx.lineTo(w*1.02,h*.97);sx.stroke();
+ sx.strokeStyle='#d3a067';sx.lineWidth=h*.006;sx.stroke();
+ // rail posts
+ sx.strokeStyle='#4a2810';sx.lineWidth=h*.008;for(let k=1;k<6;k++){const u=k/6;for(const sd of[-1,1]){const x=lerp(w*.5,sd<0?-w*.02:w*1.02,u),y=lerp(tipY,h*.97,u);sx.beginPath();sx.moveTo(x,y);sx.lineTo(x,y-h*.035*(1-u*.3));sx.stroke();}}
+ // bowsprit and ropes
+ sx.strokeStyle='#3a200c';sx.lineWidth=h*.014;sx.beginPath();sx.moveTo(w*.5,tipY+h*.01);sx.lineTo(w*.5,dy-h*.2);sx.stroke();
+ sx.strokeStyle='#e5d3a6';sx.lineWidth=Math.max(1,h*.003);
+ sx.beginPath();sx.moveTo(w*.5,dy-h*.2);sx.quadraticCurveTo(w*.3,h*.86,w*.18,h*.95);sx.stroke();sx.beginPath();sx.moveTo(w*.5,dy-h*.2);sx.quadraticCurveTo(w*.7,h*.86,w*.82,h*.95);sx.stroke();
+ // lantern on the bow
+ sx.fillStyle='#ffd36a';sx.beginPath();sx.arc(w*.5,tipY-h*.01,h*.008,0,6.283);sx.fill();
+ sx.restore();
+}
+function waveRock(t){let r=0;for(const wv of waves){const p=(t-wv.t0)/5;if(p>.8&&p<1.3)r+=Math.sin((p-.8)*Math.PI*4)*.012*wv.amp*(1.3-p)*2;}return r;}
+const ease=k=>k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+
+/* ---------- letters ---------- */
+function render(){
+ drawScene(T);
+ const d=(()=>{const tmp=document.createElement('canvas');return null;})();
+ const small=sx.getImageData(0,0,sc.width,sc.height);
+ // sample one pixel per cell (centre of 4x4.6 block)
+ const sw=sc.width,bw=4,bh=4*1.6,dat=small.data,hzRow=Math.floor(rows*.56);
+ ctx.setTransform(DP,0,0,DP,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+ const dots=new Map(),gl=new Map();
+ for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+  const px=Math.min(sw-1,(x*bw+2)|0),py=Math.min(sc.height-1,(y*bh+bh/2)|0),i=(py*sw+px)*4,r=dat[i],g=dat[i+1],b=dat[i+2],l=(.299*r+.587*g+.114*b)/255,m=Math.max(r,g,b)+1;
+  if(y>hzRow&&b>=r+10&&b>=g-6){if((x+y)&1)continue;const q=c=>Math.min(255,Math.round(c*1.25/24)*24),key=`rgb(${q(r)},${q(g)},${q(b)})`;const wv=(Math.sin(x*.21+y*.5-T*1.3)+Math.sin(x*.07-y*.31+T*.8))*.25+.5;
+   let a=dots.get(key);if(!a){a=[];dots.set(key,a);}a.push((x+.5)*cw,(y+.5)*ch,cw*(.35+.55*Math.pow(l,.7))*(.6+.6*wv));continue;}
+  const k=Math.min(2.2,Math.max(1,200/m)),q=c=>Math.min(255,Math.round(c*k/20)*20),key=`rgb(${q(r)},${q(g)},${q(b)})`;
+  const gv=(y<=hzRow?.72:1)*(.18+.82*Math.pow(l,.85)),idx=Math.max(1,Math.min(RAMP.length-1,Math.floor(gv*RAMP.length+(hash(x,y)-.5)*4)));
+  let a=gl.get(key);if(!a){a=[];gl.set(key,a);}a.push(RAMP[idx],(x+.5)*cw,(y+.55)*ch);}
+ for(const [c,a] of dots){ctx.fillStyle=c;ctx.beginPath();for(let j=0;j<a.length;j+=3){ctx.moveTo(a[j]+a[j+2],a[j+1]);ctx.arc(a[j],a[j+1],a[j+2],0,6.283);}ctx.fill();}
+ ctx.font=`600 ${(ch*1.02).toFixed(1)}px "IBM Plex Mono", ui-monospace, Menlo, monospace`;ctx.textAlign='center';ctx.textBaseline='middle';
+ for(const [c,a] of gl){ctx.fillStyle=c;for(let j=0;j<a.length;j+=3)ctx.fillText(a[j],a[j+1],a[j+2]);}
+ // floating notes from the bell
+ const bellX=bellScene.x*W/sc.width,bellY=bellScene.y*H/sc.height;
+ ctx.font=`700 ${Math.max(14,ch*1.6)}px "IBM Plex Mono", monospace`;
+ for(let i=notesFx.length-1;i>=0;i--){const n=notesFx[i],p=(T-n.t0)/(n.dur+2.5);if(p>1){notesFx.splice(i,1);continue;}
+  ctx.globalAlpha=Math.sin(p*Math.PI)*.95;ctx.fillStyle=warmth>.5?'#FFE6A0':'#FFD36A';ctx.fillText(i%2?'♪':'♫',bellX+Math.sin(p*6+i)*W*.02+p*W*.06,bellY-p*H*.28);}
+ ctx.globalAlpha=1;
+ if(horn){const a=.5+.5*Math.sin(T*10);ctx.strokeStyle=`rgba(255,255,255,${.25+.25*a})`;ctx.lineWidth=2;for(let r=0;r<3;r++){const rr=((T*90+r*60)%180)+20;ctx.beginPath();ctx.arc(W*.5,H*.8,rr,Math.PI*1.15,Math.PI*1.85);ctx.stroke();}}
+}
+
+/* ---------- loop ---------- */
+let saidRise=false,saidPlay=false,saidWarm=false,riseStart=2.5;
+function loop(now){
+ const dt=Math.min(.05,(now-(last||now))/1000);last=now;T+=dt;
+ if(started){
+  if(T>riseStart){rise=Math.min(1,rise+dt/(reduce?1:11));if(!saidRise){saidRise=true;say('The sea is humming. Something is coming up.');startDrama();}}
+  if(rise>=1&&!saidPlay){saidPlay=true;startReveal();setTimeout(()=>say('…it brought a tuba. Hold to join in with the horn.'),4200);}
+  schedule(T);
+  if(horn){hornT+=dt;if(mode==='polka'){warmth=Math.min(1.25,warmth+dt*.07);} }
+  else warmth=Math.max(0,warmth-dt*.004);
+  if(warmth>=1&&!bowDone){bowDone=true;bow=.001;say('It liked that. It is taking a bow.');}
+  if(bow>0){bow+=dt/4;if(bow>=1){bow=0;lickNext=true;}}
+  if(blink>0){blink+=dt*4;if(blink>=1)blink=0;}else if(Math.random()<dt*.15)blink=.001;
+  look+=((horn?1:Math.sin(T*.2))-look)*dt*1.5;
+  for(let i=waves.length-1;i>=0;i--)if(T-waves[i].t0>7)waves.splice(i,1);
+  if(warmth>.5&&!saidWarm){saidWarm=true;say('You are playing together now.');}
+ }
+ render();requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* ---------- input ---------- */
+const down=()=>{if(!started)return;horn=true;hornT=0;if(!muted)hornOn();};
+const up=()=>{if(!horn)return;horn=false;hornOff();if(hornT>.4&&mode==='polka'){lickNext=true;}};
+cv.addEventListener('pointerdown',e=>{e.preventDefault();down();});addEventListener('pointerup',up);addEventListener('pointercancel',up);
+addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat){e.preventDefault();down();}if(e.key==='m'||e.key==='M')toggleMute();});
+addEventListener('keyup',e=>{if(e.code==='Space')up();});
+const muteB=document.getElementById('mute');
+function toggleMute(){muted=!muted;muteB.textContent=muted?'Sound off':'Sound on';if(master)master.gain.value=muted?0:.7;}
+muteB.addEventListener('click',toggleMute);
+document.getElementById('go').addEventListener('click',()=>{try{audio();A.resume&&A.resume();}catch(e){}started=true;T=0;document.getElementById('start').classList.add('out');say('Calm water. Keep watching the horizon.');});
+}
+</script>
+</body>
+</html>

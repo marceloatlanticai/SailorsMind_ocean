@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Countercurrent</title>
+<meta name="claude:search" content="Countercurrent é um protótipo de jogo de navegador em pixel art: um pequeno barco navega contra a corrente, mergulhando nas descidas das ondas para ganhar embalo e saltando por cima das próximas, enquanto uma tempestade avança por trás. O mar é desenhado em azuis de gravura japonesa, com listras de água, espuma em garras e ondas gigantes. Joga-se com um botão, no estilo de Tiny Wings, mas no mar.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#f3eddc;--deep:#0e2140;--blue:#1f477c;--foam:#f3efe3;--cream:#e7dbbd;--accent:#0000ff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--deep);color:var(--ink);font:16px/1.4 Silkscreen,ui-monospace,monospace;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#wrap{position:fixed;inset:0;display:grid;place-items:center}
+#stage{position:relative;width:min(100vw,calc(100vh*16/9));aspect-ratio:16/9}
+canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;cursor:pointer}
+#hud{position:absolute;inset:0;pointer-events:none;padding:clamp(8px,2vw,18px);display:flex;justify-content:space-between;align-items:flex-start;color:var(--deep)}
+#dist{font-size:clamp(18px,3.4vw,34px);line-height:1}
+#dist small{display:block;font-size:clamp(10px,1.3vw,13px);margin-top:4px;opacity:.75}
+#hull{display:flex;gap:3px;align-items:center;font-size:clamp(10px,1.3vw,13px)}
+#hull i{display:block;width:clamp(8px,1.4vw,14px);height:clamp(10px,1.8vw,18px);background:#3b2618;border:2px solid var(--deep)}
+#hull i.off{background:transparent;opacity:.35}
+#pop{position:absolute;left:31%;top:30%;transform:translate(-50%,-50%);font-size:clamp(14px,2.6vw,26px);color:var(--foam);text-shadow:2px 2px 0 var(--deep);opacity:0;transition:opacity .15s,transform .6s}
+#pop.on{opacity:1;transform:translate(-50%,-90%)}
+.panel{position:absolute;inset:0;display:grid;place-items:center;background:rgba(14,33,64,.55);text-align:center;padding:16px}
+.panel[hidden]{display:none}
+.card{background:var(--cream);color:var(--deep);border:4px solid var(--deep);box-shadow:8px 8px 0 var(--deep);padding:clamp(16px,3vw,30px);max-width:560px}
+.card h1{font-size:clamp(28px,5vw,48px);line-height:1.05;margin:0 0 10px;font-weight:400}
+.card p{margin:8px 0;font-size:clamp(12px,1.6vw,15px)}
+.card .big{font-size:clamp(22px,4vw,38px);margin:6px 0}
+button{font:inherit;font-size:clamp(14px,2vw,18px);background:var(--deep);color:var(--foam);border:0;padding:12px 22px;min-height:44px;margin-top:12px;cursor:pointer;box-shadow:4px 4px 0 var(--accent)}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.keys{opacity:.7}
+#motor{position:absolute;right:clamp(10px,2vw,20px);bottom:clamp(24px,4vw,40px);width:clamp(72px,11vw,110px);height:clamp(72px,11vw,110px);margin:0;padding:0;border:3px solid var(--deep);border-radius:50%;background:linear-gradient(to top,#e8b13a var(--f,100%),var(--cream) var(--f,100%));color:var(--deep);box-shadow:4px 4px 0 var(--deep);font-size:clamp(11px,1.6vw,15px);touch-action:none;display:none}
+#motor.on{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--deep)}
+#motor.empty{opacity:.45}
+.playing #motor{display:block}
+#ver{position:absolute;right:10px;bottom:8px;font-size:11px;color:var(--foam);opacity:.6;pointer-events:none}
+</style>
+<div id="wrap"><div id="stage">
+  <canvas id="c" width="320" height="180" aria-label="Mar com um barco navegando contra as ondas"></canvas>
+  <div id="hud">
+    <div id="dist">0 m<small>contra a corrente</small></div>
+    <div id="hull" aria-label="Casco"></div>
+  </div>
+  <div id="pop"></div>
+  <button id="motor" aria-label="Motor"><span>Motor</span></button>
+  <div class="panel" id="start">
+    <div class="card">
+      <h1>Countercurrent</h1>
+      <p>A corrente puxa para trás. A tempestade vem logo atrás.</p>
+      <p><b>Segure</b> para mergulhar na descida da onda e ganhar embalo.<br><b>Solte</b> na subida para saltar a próxima.</p>
+      <p>Aterrisse alinhado com a onda para ganhar velocidade.</p>
+      <p><b>Motor</b> (seta → ou o botão): um empurrão na hora certa. O combustível acaba; barris e aterrissagens perfeitas recarregam.</p>
+      <button id="go">Zarpar</button>
+      <p class="keys">espaço, clique ou toque</p>
+    </div>
+  </div>
+  <div class="panel" id="over" hidden>
+    <div class="card">
+      <h1 id="why">A corrente venceu</h1>
+      <p class="big" id="res">0 m</p>
+      <p id="best"></p>
+      <button id="again">De novo</button>
+    </div>
+  </div>
+  <div id="ver">protótipo v0.3</div>
+</div></div>
+
+<script>
+{
+// ---------- física (referencial da onda: o mar é um relevo fixo que vem contra o barco) ----------
+const P = { c: 46, drift: 7, G: 230, GH: 820, GA: 540, T: 120, Vm: 72, K: 0.09, airDrag: 0.04, boost: 300, burn: 42 };
+let tt = 0;
+const rnd = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+const giant = n => ({ cx: 1500 + n * 1650 + rnd(n) * 300, amp: Math.min(105, 50 + n * 6) });
+function h(X) { return hb(X) + 1.1 * Math.sin(X * 0.09 + tt * 2.6); }
+function hb(X) {
+  const lvl = Math.min(1, Math.max(0, X / 9000));
+  let y = (12 + 10 * lvl) * Math.sin(X * 0.0265) + (3 + 2 * lvl) * Math.sin(X * 0.0611 + 1.3) + 0.7 * Math.sin(X * 0.149 + 0.4);
+  const n0 = Math.max(0, Math.floor((X - 1500) / 1650) - 1);
+  for (let n = n0; n < n0 + 3; n++) {
+    const g = giant(n), d = X - g.cx, sg = d < 0 ? 58 : 125;
+    y += g.amp * Math.exp(-(d * d) / (2 * sg * sg));
+    const e = X - (g.cx - 170);
+    y -= g.amp * 0.32 * Math.exp(-(e * e) / (5625 * 2));
+  }
+  return y;
+}
+const dh = X => h(X + 0.5) - h(X - 0.5);
+const barrelX = k => 700 + k * 900 + rnd(k + 90) * 300;
+let sink = 0, sinkV = 0;
+
+let b, t, storm, state = 'start', hold = false, motor = false, fuel = 100, got = new Set(), best = 0, shake = 0, flash = 0, popT = 0;
+try { best = +localStorage.getItem('cc-best') || 0; } catch (e) {}
+
+function reset() {
+  t = 0; tt = 0; fuel = 100; got.clear(); sink = 0; sinkV = 0; motor = false;
+  b = { X: 0, y: h(0), vx: P.c + P.drift, vy: 0, ground: true, hp: 100, ang: 0, imp: 0 };
+  t = 0; storm = -260; parts.length = 0; dmg.fill(0); hold = false;
+}
+function step(dt) {
+  const g = hold ? (b.ground ? P.GH : P.GA) : P.G;
+  let ev = null;
+  if (b.ground) {
+    const m = dh(b.X), L = Math.hypot(1, m), tx = 1 / L, ty = m / L;
+    let s = b.vx * tx + b.vy * ty;
+    const eng = s < P.Vm ? P.T * (1 - Math.max(0, s) / P.Vm) : -P.K * (s - P.Vm);
+    let boost = 0;
+    if (motor && fuel > 0) { boost = P.boost; fuel = Math.max(0, fuel - P.burn * dt); ev = 'boost'; }
+    s += (-g * ty + eng + boost) * dt;
+    b.vx = s * tx; b.vy = s * ty;
+    const Xn = b.X + b.vx * dt, yb = b.y + b.vy * dt - 0.5 * g * dt * dt, hn = h(Xn);
+    if (yb > hn + 0.01) { b.ground = false; b.X = Xn; b.y = yb; b.vy -= g * dt; ev = 'air'; }
+    else { b.X = Xn; b.y = hn; }
+  } else {
+    b.vy -= g * dt; b.vx -= P.airDrag * (b.vx - P.c) * dt;
+    b.X += b.vx * dt; b.y += b.vy * dt;
+    const hh = h(b.X);
+    if (b.y <= hh) {
+      const m = dh(b.X), L = Math.hypot(1, m), tx = 1 / L, ty = m / L, nx = -m / L, ny = 1 / L;
+      let vt = b.vx * tx + b.vy * ty; const imp = -(b.vx * nx + b.vy * ny);
+      const ang = Math.atan2(Math.max(0, imp), Math.abs(vt));
+      if (ang > 0.7 && imp > 170) { vt *= 0.5; b.hp -= Math.min(30, (imp - 170) * 0.1 + 10); ev = 'crash'; }
+      else if (ang < 0.24) { vt *= 1.12; ev = 'perfect'; fuel = Math.min(100, fuel + 8); }
+      else { vt *= 0.97; ev = 'land'; }
+      b.vx = vt * tx; b.vy = vt * ty; b.y = hh; b.ground = true; b.imp = imp;
+    }
+  }
+  b.hp = Math.min(100, b.hp + 1.5 * dt);
+  // barris de combustível boiando (presos às ondas)
+  const k0 = Math.floor((b.X - 700) / 900);
+  for (let k = k0; k <= k0 + 1; k++) {
+    if (k < 0 || got.has(k) || rnd(k + 50) > 0.7) continue;
+    const Xb = barrelX(k);
+    if (Math.abs(Xb - b.X) < 11 && b.y - h(Xb) < 14) { got.add(k); fuel = Math.min(100, fuel + 40); ev = 'fuel'; }
+  }
+  t += dt; tt = t;
+  storm += (8 + Math.min(24, t * 0.15)) * dt;
+  return ev;
+}
+
+// ---------- render ----------
+const W = 320, H = 180, SEA = 120, BX = 96, surf = new Int16Array(W), ft = new Float32Array(W);
+const cv = document.getElementById('c'), cx = cv.getContext('2d');
+cx.imageSmoothingEnabled = false;
+const img = cx.createImageData(W, H), buf = new Uint32Array(img.data.buffer);
+const C = hex => { const n = parseInt(hex.slice(1), 16); return 0xff000000 | ((n & 255) << 16) | (n & 0xff00) | (n >> 16); };
+const COL = {
+  foam: C('#f3efe3'), foam2: C('#dfe9ee'), pale: C('#a9cbe0'), line: C('#5f8fc2'),
+  b1: C('#2c5c97'), b2: C('#21497f'), b3: C('#173866'), b4: C('#102a4f'),
+  far: C('#3a5f8c'), farL: C('#7da1c3'),
+};
+const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => v / 16);
+const hash = (a, b2) => { let n = (a * 374761393 + b2 * 668265263) | 0; n = (n ^ (n >>> 13)) * 1274126177; return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+
+// céu: gradiente creme -> cinza no horizonte, com ditherização de gravura
+const sky = new Uint32Array(W * H);
+{
+  const top = [233, 222, 194], mid = [226, 213, 182], hor = [150, 146, 138];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const k = y / H, kk = Math.max(0, (k - 0.35) / 0.4);
+    const d = bayer[(y & 3) * 4 + (x & 3)] * 0.12 - 0.06;
+    const q = Math.min(1, Math.max(0, kk * kk + d));
+    const a = k < .35 ? top.map((v, i) => v + (mid[i] - v) * k / .35) : mid;
+    const r = a.map((v, i) => Math.round(v + (hor[i] - v) * q));
+    sky[y * W + x] = 0xff000000 | (r[2] << 16) | (r[1] << 8) | r[0];
+  }
+}
+// nuvens planas, desenhadas uma vez
+const cloudW = 640, cloud = document.createElement('canvas'); cloud.width = cloudW; cloud.height = 70;
+{
+  const q = cloud.getContext('2d');
+  for (let i = 0; i < 9; i++) {
+    const x0 = i * 74 + rnd(i) * 40, y0 = 12 + rnd(i + 9) * 34, w = 40 + rnd(i + 3) * 70;
+    for (let j = 0; j < 5; j++) {
+      const ww = w * (1 - j * 0.16), xx = x0 + (w - ww) / 2 + (rnd(i * 7 + j) - .5) * 10;
+      q.fillStyle = j % 2 ? '#efe7d3' : '#f4eedf'; q.fillRect(Math.round(xx), Math.round(y0 - j * 3), Math.round(ww), 4);
+    }
+  }
+}
+// barco 16x10
+const BOAT = [
+  '..........A',
+  '..........AAA',
+  '..........AAAA',
+  '..........AAAAA',
+  '..........|',
+  '..........|',
+  '...ccccccc|',
+  '...cwwcwwc|..............hh',
+  '...ccccccc|.............hh',
+  'hhhhhhhhhhhhhhhhhhhhhhhhhh',
+  '.hsssssssssssssssssssssssh',
+  '..hhhhhhhhhhhhhhhhhhhhhhh',
+  '...hhhhhhhhhhhhhhhhhhhhh',
+  '.....hhhhhhhhhhhhhhhhh',
+].map(r => r.padEnd(28, '.'));
+const BW = 28, BH = BOAT.length;
+const BPAL = { A: '#0000ff', '|': '#2a1a10', c: '#f3efe3', w: '#173866', h: '#3b2618', s: '#e7dbbd' };
+const dmg = new Uint8Array(BW * BH);
+const bc = document.createElement('canvas'); bc.width = BW; bc.height = BH; const bq = bc.getContext('2d');
+function drawBoatSprite() {
+  bq.clearRect(0, 0, BW, BH);
+  BOAT.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.' && !dmg[y * BW + x]) { bq.fillStyle = BPAL[ch]; bq.fillRect(x, y, 1, 1); } }));
+}
+function breakBoat(n) {
+  for (let i = 0; i < n; i++) { const y = 9 + (rnd(t * 99 + i) * 5 | 0), x = rnd(t * 37 + i * 3) * 26 | 0; if (BOAT[y][x] !== '.') dmg[y * BW + x] = 1; }
+}
+
+const parts = [];
+function puff(x, y, n, sp, col, up = 1) {
+  for (let i = 0; i < n && parts.length < 900; i++) {
+    const a = Math.PI * (0.15 + Math.random() * 0.7);
+    parts.push({ x, y, vx: Math.cos(a) * sp * (Math.random() * 1.2 - 0.6) * 2, vy: -Math.sin(a) * sp * up * (0.4 + Math.random()), l: 0.5 + Math.random() * 0.8, c: col || (Math.random() < .7 ? '#f3efe3' : '#a9cbe0'), w: 0 });
+  }
+}
+let camY = 0, rainSeed = 0;
+
+function render(dt) {
+  const camT = Math.max(-10, b.y - 48);
+  camY += (camT - camY) * Math.min(1, dt * 4);
+  const X0 = b.X - BX, wx = b.X - P.c * t;
+  const sx0 = Math.round(storm - (wx - BX));
+  const sk = shake > 0 ? Math.round((Math.random() - .5) * shake * 6) : 0;
+
+  // céu
+  buf.set(sky);
+  // mar distante (parallax lento)
+  const farY = Math.round(SEA - 24 + camY * 0.25);
+  if (farY < H) for (let x = 0; x < W; x++) {
+    const fx = x + wx * 0.15;
+    const yy = farY + Math.round(1.5 * Math.sin(fx * 0.09 + t * 1.5));
+    for (let y = Math.max(0, yy); y < H; y++) buf[y * W + x] = (y === yy || ((y - yy) % 5 === 2 && hash(fx | 0, y) < .5)) ? COL.farL : COL.far;
+  }
+  // ondas: coluna por coluna
+  for (let x = 0; x < W; x++) {
+    const X = X0 + x;
+    const hbc = hb(X), cur = (hb(X + 4) + hb(X - 4) - 2 * hbc) / 16;
+    const hc = hbc + 1.1 * Math.sin(X * 0.09 + tt * 2.6) + 0.5 * Math.sin(X * 0.21 - tt * 3.4);
+    const sy = Math.round(SEA - (hc - camY)) + sk; surf[x] = sy;
+    let foamT = Math.min(16, Math.max(0, -cur * 260 + (hbc > 28 ? (hbc - 28) * 0.22 : 0)));
+    ft[x] = foamT;
+    const Xi = Math.floor(X);
+    // borda inferior em renda: festões que acompanham a água
+    const lace = foamT + Math.min(1, foamT / 5) * (2.4 * Math.abs(Math.sin(X * 0.45 + Math.sin(X * 0.11) * 0.8)) - 1.2);
+    const wob = Math.sin(X * 0.07 + t * 1.8) * 1.6;
+    for (let y = Math.max(0, sy); y < H; y++) {
+      const u = y - sy;
+      let c;
+      if (u < lace - 2.2) {
+        c = (u > 1 && hash(Xi, u + 7) < 0.06) ? COL.pale : COL.foam;
+      } else if (u < lace) {
+        c = COL.pale;
+      } else if (u < lace + 1 && foamT > 0.6) c = COL.line;
+      else {
+        const v = u - foamT;
+        c = v < 16 ? COL.b1 : v < 34 ? COL.b2 : v < 60 ? COL.b3 : COL.b4;
+        const ln = ((v + wob + Math.sin(X * 0.031 + v * 0.18) * 2) | 0);
+        if (v < 70 && ln % 7 === 0) c = v < 30 ? COL.line : COL.b1;
+        if (hash(X | 0, (y + camY) | 0) < 0.012 && v < 50) c = COL.foam;
+      }
+      buf[y * W + x] = c;
+    }
+  }
+  // tempestade atrás: escurece o que já foi desenhado, com borda pontilhada e chuva
+  if (sx0 > -40) {
+    const xe = Math.min(W, sx0 + 26);
+    for (let x = 0; x < xe; x++) {
+      const k = Math.min(1, (sx0 + 26 - x) / 26);
+      for (let y = 0; y < H; y++) {
+        const i = y * W + x;
+        if (bayer[(y & 3) * 4 + (x & 3)] < k) {
+          const v = buf[i], r = v & 255, g2 = (v >> 8) & 255, bl = (v >> 16) & 255;
+          buf[i] = 0xff000000 | ((bl * .38 + 44 * .62) << 16) | ((g2 * .38 + 34 * .62) << 8) | (r * .38 + 26 * .62);
+        }
+        if (k > .3 && (((x * 3 + y + (rainSeed | 0)) % 29) === 0) && hash(x, (y >> 3) + ((rainSeed / 8) | 0)) < 0.45) buf[i] = 0xffc8b9a6;
+      }
+    }
+  }
+  cx.putImageData(img, 0, 0);
+  // dedos de espuma enrolando para a frente (as ondas vêm da direita)
+  for (let x = 2; x < W; x++) {
+    const f = ft[x];
+    if (f < 3) continue;
+    const Xi = Math.floor(X0 + x);
+    if (Xi % 6 !== 0) continue;
+    const sy = surf[x], L = f > 9 ? 3 : 2, wig = Math.sin(t * 5 + Xi * 0.7) > 0.3 ? 1 : 0;
+    cx.fillStyle = '#f3efe3';
+    for (let k = 1; k <= L; k++) cx.fillRect(x - k, sy - k - wig, 1, 1);
+    cx.fillRect(x - L - 1, sy - L + 1 - wig, 1, 1);
+    if (L > 2) cx.fillRect(x - L - 1, sy - L + 2 - wig, 1, 1);
+    cx.fillStyle = '#a9cbe0'; cx.fillRect(x - L, sy - L + 1 - wig, 1, 1);
+    if (f > 7 && Math.random() < 0.05 && parts.length < 900) parts.push({ x: x - 2, y: sy - 2, vx: -15 - Math.random() * 30, vy: -15 - Math.random() * 30, l: 0.5 + Math.random() * 0.4, c: '#f3efe3', w: 0 });
+  }
+
+  // garras de espuma nas ondas gigantes
+  const n0 = Math.max(0, Math.floor((X0 - 1500) / 1650) - 1);
+  for (let n = n0; n < n0 + 3; n++) {
+    const g = giant(n), scx = g.cx - X0;
+    if (scx < -80 || scx > W + 40) continue;
+    const scy = SEA - (h(g.cx) - camY) + sk, sz = g.amp / 60;
+    const N = 70, pts = [], R = 19 * sz, ccx0 = scx - 16 * sz, ccy0 = scy - 4 * sz;
+    for (let i = 0; i <= N; i++) {
+      const a = i / N, th = -0.5 + a * 4.1, r = R * (1 - 0.45 * a);
+      pts.push([ccx0 + r * Math.cos(th), ccy0 - r * Math.sin(th), a]);
+    }
+    // corpo azul da crista (mais grosso na base, afinando na ponta)
+    for (const [px, py, a] of pts) {
+      const th = Math.max(2, Math.round((1 - a) * 9 * sz));
+      cx.fillStyle = '#21497f'; cx.fillRect(Math.round(px), Math.round(py), 2, th);
+      cx.fillStyle = '#2c5c97'; cx.fillRect(Math.round(px), Math.round(py) + 1, 1, Math.max(1, th - 3));
+      if (((px * 3) | 0) % 5 === 0 && th > 4) { cx.fillStyle = '#5f8fc2'; cx.fillRect(Math.round(px), Math.round(py) + 2, 1, th - 4); }
+    }
+    // borda branca e garras
+    for (const [px, py, a] of pts) {
+      const ox = Math.round(px), oy = Math.round(py);
+      cx.fillStyle = '#f3efe3'; cx.fillRect(ox, oy - 1, 2, 2);
+    }
+    for (let i = 3; i <= N; i += 5) {
+      const [px, py, a] = pts[i], ox = Math.round(px), oy = Math.round(py) - 1;
+      const wig = Math.sin(t * 5 + i * 1.7) > 0 ? 1 : 0, L = 2 + Math.round(sz * (a > .7 ? 2 : 1));
+      cx.fillStyle = '#f3efe3';
+      for (let k = 0; k < L; k++) cx.fillRect(ox - k, oy - k - wig, 1, 1);       // dedo para fora
+      cx.fillRect(ox - L, oy - L + 1 - wig, 1, 2);                              // ponta curvada
+      cx.fillStyle = '#a9cbe0'; cx.fillRect(ox - L + 1, oy - L - wig, 1, 1);
+    }
+    // borrifo pontilhado sob a ponta
+    for (let k = 0; k < 14; k++) {
+      const [px, py] = pts[N - (k % 8)];
+      if (hash(k, (t * 6) | 0) < .6) { cx.fillStyle = '#f3efe3'; cx.fillRect(Math.round(px - 3 + hash(k, 2) * 8), Math.round(py + 2 + hash(k, 3) * 14 * sz), 1, 1); }
+    }
+    if (Math.random() < 0.6) parts.push({ x: scx - 50 * sz + (Math.random() - .5) * 8, y: scy + 30 * sz, vx: -20 - Math.random() * 30, vy: -10 - Math.random() * 30, l: 1, c: Math.random() < .7 ? '#f3efe3' : '#a9cbe0', w: 1 });
+  }
+
+  // boias de distância (no referencial do mundo)
+  const m0 = Math.ceil((wx - BX) / 600) * 600;
+  for (let m = m0; m < wx - BX + W + 20; m += 600) {
+    if (m <= 0) continue;
+    const bx2 = m - (wx - BX), Xm = m + P.c * t, by = SEA - (h(Xm) - camY) + sk;
+    cx.fillStyle = '#c0392b'; cx.fillRect(bx2 - 1, by - 7, 3, 6);
+    cx.fillStyle = '#f3efe3'; cx.fillRect(bx2 - 1, by - 5, 3, 1);
+    cx.fillStyle = '#102a4f'; cx.fillRect(bx2, by - 10, 1, 3);
+  }
+
+  // barris de combustível
+  const k0 = Math.floor((X0 - 700) / 900);
+  for (let k = k0; k <= k0 + 1; k++) {
+    if (k < 0 || got.has(k) || rnd(k + 50) > 0.7) continue;
+    const Xb = barrelX(k), bx3 = Math.round(Xb - X0);
+    if (bx3 < -6 || bx3 > W + 6) continue;
+    const by3 = Math.round(SEA - (h(Xb) - camY) + sk + Math.sin(t * 4 + k) * 0.6);
+    cx.fillStyle = '#5a3420'; cx.fillRect(bx3 - 3, by3 - 7, 7, 8);
+    cx.fillStyle = '#e8b13a'; cx.fillRect(bx3 - 3, by3 - 5, 7, 1); cx.fillRect(bx3 - 3, by3 - 2, 7, 1);
+    cx.fillStyle = '#7a4a2c'; cx.fillRect(bx3 - 2, by3 - 8, 5, 1);
+    cx.fillStyle = '#f3efe3'; cx.fillRect(bx3 - 4, by3, 9, 1);
+  }
+
+  // partículas
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i];
+    p.vy += (p.c === '#4a4540' ? -10 : 160) * dt; p.x += (p.vx - (p.w ? 0 : 0)) * dt; p.y += p.vy * dt; p.l -= dt;
+    if (p.l <= 0 || p.y > H + 4) { parts.splice(i, 1); continue; }
+    cx.fillStyle = p.c; cx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
+  }
+
+  // barco: mola de flutuação (afunda com o impacto e volta balançando)
+  const sinkT = b.ground ? 1 + (hold ? 2.5 : 0) + Math.sin(t * 3.1) * 0.7 : 0;
+  sinkV += (-(sink - sinkT) * 55 - sinkV * 7) * dt; sink += sinkV * dt;
+  drawBoatSprite();
+  const target = b.ground ? Math.atan(dh(b.X)) + Math.sin(t * 2.3) * 0.04 + sinkV * 0.004 : Math.atan2(b.vy, b.vx);
+  b.ang += (target - b.ang) * Math.min(1, dt * (b.ground ? 12 : 6));
+  const by = Math.round(SEA - (b.y - camY) + sk + sink);
+  cx.save(); cx.translate(BX, by); cx.rotate(-b.ang); cx.drawImage(bc, -14, -12); cx.restore();
+  // água por cima da parte submersa do casco + espuma na linha d'água
+  for (let x = BX - 16; x <= BX + 16; x++) {
+    if (x < 0 || x >= W) continue;
+    const sy = surf[x];
+    for (let y = sy + 1; y < Math.min(H, sy + 14); y++) {
+      if (y < by - 12 || y > by + 6) continue;
+      const v = buf[y * W + x];
+      cx.fillStyle = `rgba(${v & 255},${(v >> 8) & 255},${(v >> 16) & 255},0.72)`; cx.fillRect(x, y, 1, 1);
+    }
+    if (b.ground && Math.abs(x - BX) < 15 && hash(x, (t * 8) | 0) < .55) { cx.fillStyle = '#f3efe3'; cx.fillRect(x, sy, 1, 1); }
+  }
+  const spd = b.vx - P.c;
+  if (b.ground && spd > 50 && Math.random() < 0.8) puff(BX - 13, by - 2, 1 + (spd > 150 ? 1 : 0), 30, null, 0.6);
+  if (motor && fuel > 0 && b.ground) {
+    puff(BX - 14, by - 1, 2, 50, null, 0.9);
+    if (Math.random() < .5) parts.push({ x: BX - 12, y: by - 6, vx: -30 - Math.random() * 20, vy: -20, l: .6, c: '#4a4540', w: 1 });
+  }
+
+  if (flash > 0) { cx.fillStyle = `rgba(243,239,227,${flash})`; cx.fillRect(0, 0, W, H); flash -= dt; }
+  shake = Math.max(0, shake - dt * 2);
+}
+// nuvens: desenhadas no buffer do céu a cada quadro antes das ondas
+const skyBase = sky.slice();
+const ccx = cloud.getContext('2d'), cdat = ccx.getImageData(0, 0, cloudW, 70), c32 = new Uint32Array(cdat.data.buffer);
+function paintClouds(wx) {
+  sky.set(skyBase);
+  const off = Math.floor(wx * 0.08 + t * 3) % cloudW;
+  for (let y = 0; y < 70; y++) for (let x = 0; x < W; x++) {
+    const v = c32[y * cloudW + ((x + off) % cloudW + cloudW) % cloudW];
+    if (v >>> 24) sky[(y + 6) * W + x] = v;
+  }
+  // farol ao longe
+  const fx = 262, fy = 86;
+  for (let y = 0; y < 14; y++) for (let x = 0; x < 4; x++) sky[(fy + y) * W + fx + x] = (y % 6 < 3) ? C('#f3efe3') : C('#9a3b2e');
+  for (let x = -1; x < 5; x++) sky[(fy - 1) * W + fx + x] = C('#2a1a10');
+  if (Math.sin(t * 2.2) > 0.2) for (let i = 1; i < 26; i++) { const xx = fx + 2 + (Math.cos(t * 2.2) > 0 ? i : -i); if (xx >= 0 && xx < W && hash(i, t | 0) < .8) sky[(fy + 2) * W + xx] = C('#f7f0c8'); }
+}
+
+// ---------- HUD ----------
+const $ = id => document.getElementById(id);
+const hullEl = $('hull'), distEl = $('dist'), pop = $('pop'), motorEl = $('motor');
+hullEl.innerHTML = Array.from({ length: 5 }, () => '<i></i>').join('');
+function hud() {
+  const m = Math.max(0, Math.round((b.X - P.c * t) / 6));
+  distEl.firstChild.nodeValue = m + ' m';
+  [...hullEl.children].forEach((e, i) => e.classList.toggle('off', b.hp < (i + 1) * 20 - 10));
+  motorEl.style.setProperty('--f', fuel + '%'); motorEl.classList.toggle('empty', fuel <= 0); motorEl.classList.toggle('on', motor && fuel > 0);
+  return m;
+}
+function say(txt) { pop.textContent = txt; pop.classList.add('on'); clearTimeout(popT); popT = setTimeout(() => pop.classList.remove('on'), 650); }
+
+// ---------- loop ----------
+let last = performance.now(), acc = 0, maxM = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (state === 'play') {
+    acc += dt;
+    while (acc >= 1 / 120) {
+      acc -= 1 / 120;
+      const ev = step(1 / 120);
+      if (ev) {
+        const by = SEA - (b.y - camY);
+        if (ev === 'crash') { shake = 0.6; puff(BX, by, 40, 70); breakBoat(4); say('Pancada!'); }
+        else if (ev === 'perfect') { puff(BX, by, 16, 45, null); say('Perfeito!'); }
+        else if (ev === 'land') puff(BX, by, 8, 30);
+        else if (ev === 'air') puff(BX - 4, by, 6, 25);
+        else if (ev === 'fuel') { puff(BX + 6, by - 4, 14, 40, '#e8b13a'); say('Combustível!'); }
+        if (ev === 'land' || ev === 'perfect' || ev === 'crash') sinkV += Math.min(70, b.imp * 0.4);
+      }
+      const wx = b.X - P.c * t;
+      if (b.hp <= 0) return end('O barco afundou');
+      if (wx < storm) return end('A tempestade te alcançou');
+    }
+    maxM = hud();
+  } else if (state === 'start') { t += dt; b.X += P.c * dt; b.y = h(b.X); }
+  paintClouds(b.X - P.c * t);
+  render(dt);
+  requestAnimationFrame(frame);
+}
+function end(why) {
+  state = 'over'; motor = false; $('stage').classList.remove('playing');
+  const m = Math.max(0, Math.round((b.X - P.c * t) / 6));
+  if (m > best) { best = m; try { localStorage.setItem('cc-best', best); } catch (e) {} }
+  $('why').textContent = why; $('res').textContent = m + ' m';
+  $('best').textContent = 'Recorde: ' + best + ' m';
+  $('over').hidden = false; $('again').focus();
+  requestAnimationFrame(frame);
+}
+function start() { reset(); state = 'play'; $('stage').classList.add('playing'); $('start').hidden = true; $('over').hidden = true; last = performance.now(); acc = 0; }
+
+const down = () => { if (state === 'play') hold = true; };
+const mOn = e => { e.preventDefault(); if (state === 'play') motor = true; };
+motorEl.addEventListener('pointerdown', mOn);
+addEventListener('pointerup', () => { motor = false; });
+const up = () => { hold = false; };
+cv.addEventListener('pointerdown', e => { e.preventDefault(); down(); });
+addEventListener('pointerup', up); addEventListener('pointercancel', up);
+addEventListener('keydown', e => {
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') { e.preventDefault(); if (state === 'play') motor = true; return; }
+  if (e.code === 'Space' || e.code === 'ArrowDown' || e.code === 'ArrowUp') {
+    e.preventDefault();
+    if (state !== 'play' && !e.repeat) { start(); return; }
+    down();
+  }
+});
+addEventListener('keyup', e => { if (e.code === 'ArrowRight' || e.code === 'KeyD') motor = false; if (e.code === 'Space' || e.code === 'ArrowDown' || e.code === 'ArrowUp') up(); });
+addEventListener('blur', () => { up(); motor = false; });
+$('go').addEventListener('click', start);
+$('again').addEventListener('click', start);
+
+reset();
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
